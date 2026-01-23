@@ -100,7 +100,7 @@ It includes:
 2. Update allocation metadata (free list / bitmap)
 3. Mark memory page invalid
 
-### Release / Mark Dirty
+### Release
 
 1. decrement pin count
 2. update LRU bit
