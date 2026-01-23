@@ -8,6 +8,13 @@ It includes:
 - Page lifecycle and buffer pool logic
 - Flow diagrams for key operations
 
+## Storage Engine Definition
+
+    - A storage engine is the component of a database system responsible for managing the persistent storage of data.
+    - It handles pages on disk and in memory, manages allocation, retrieval, and eviction, enforces concurrency control at the page level, and ensures durability by integrating with mechanisms like the write-ahead log (WAL).
+    - The storage engine provides internal APIs for low-level page management and public  APIs for higher-level database components (such as the executor or transaction manager) to safely read, modify, and release pages.
+
+
 ## Terminology
 
 - **Page**: smallest unit of storage in the engine
