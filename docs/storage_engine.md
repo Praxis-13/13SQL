@@ -1,5 +1,9 @@
 # Storage Engine Documentation
 
+- Author: Oussama Errami
+- Status: Draft
+- Last updated: 2026-01-24
+
 This document describes the architecture, metadata, and internal APIs of our storage engine.
 It includes:
 
