@@ -68,7 +68,7 @@ It includes:
 - `allocate_page()` — reserve a free memory slot for a page
 - `free_page(page_id)` — mark page as free / reusable
 
-![Storage Engine Diagram](Images/General.drawio.png)
+![Storage Engine Diagram](images/storage_engine_general_structe.drawio.png)
 
 ## Page Lifecycle
 
@@ -80,7 +80,7 @@ It includes:
 4. Pin the page
 5. Return pointer
 
-![Get page Diagram](Images/Get-Page.drawio.png)
+![Get page Diagram](images/storage_engine_get_page.drawio.png)
 
 ### Flush Page
 
@@ -90,7 +90,7 @@ It includes:
 4. Mark page as clean
 5. Release latch
 
-![Flush page Diagram](Images/Flush-Page.drawio.png)
+![Flush page Diagram](images/storage_engine_flush_page.drawio.png)
 
 ### Allocate Page
 
@@ -99,7 +99,7 @@ It includes:
 3. Initialize metadata for new slot
 4. Return memory slot
 
-![Allocate page Diagram](Images/Allocate-new-page.drawio.png)
+![Allocate page Diagram](images/storage_engine_allocate_new_page.drawio.png)
 
 ### Free Page
 
