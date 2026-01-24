@@ -40,7 +40,7 @@ The Executor is the orchestrator. It sits between the **Metadata (Catalog)** and
        └──────────────────────────┘
 ```
 
-*   ***Diagram:*** `https://miro.com/diagramming/online/board/uXjVGLELeN8=/?boardAccessToken=kUdzUHG9yO5kdhsB8jQaCmiXl9MISIkt`
+*   [Diagram Link](https://miro.com/diagramming/online/board/uXjVGLELeN8=/?boardAccessToken=kUdzUHG9yO5kdhsB8jQaCmiXl9MISIkt)
 
 ---
 
