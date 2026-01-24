@@ -1,4 +1,4 @@
-- Author: Zakariae Tafjout aka `x86byte`.
+- Author: Zakariae Tafjouti aka `x86byte`.
 - last Updated: `Jan 24 2026` 
 ---
 # SQL Executor, Catalog & User Table Storage
