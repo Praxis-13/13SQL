@@ -20,3 +20,10 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
    
   ![Alt text](https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/images/Chapter10/10_01_DiskMechanism.jpg)
 
+# Indexing
+  Indexing in SQL is a technique used to speed up data retrieval operations (SELECT, WHERE, JOIN, ORDER BY) by creating a separate, sorted data structure that        points to the actual data rows in a table. It is analogous to a book's index, which allows a reader to jump directly to relevant pages instead of reading the       entire book.
+  
+- How Indexing Works:
+    Without an index, the database management system (DBMS) performs a full table scan, checking every single row to find a match, which is slow for large tables       (O(n) time complexity).
+  
+    With an index, the DBMS uses an efficient data structure, commonly a B-tree, which stores the values from the indexed column(s) in a sorted order along with        pointers to the physical location of the full record on the disk. This allows the database to quickly narrow down the search (O(log n) time complexity) and         access only the relevant data, significantly reducing disk I/O. 
