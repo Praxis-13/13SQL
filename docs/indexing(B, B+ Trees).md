@@ -59,25 +59,39 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
 # B, B+ trees (insertion, deletion)
 🌳 B-Tree
   What Is a B-Tree?
-    - A B-Tree is a balanced, multi-way search tree designed to work efficiently with disk storage.
+   - A B-Tree is a balanced, multi-way search tree designed to work efficiently with disk storage.
       Key Characteristics
+      
       Each node can have multiple keys and children
+     
       Keys and data pointers may appear in both internal and leaf nodes
+     
       All leaf nodes are at the same level
+     
       Tree height remains small due to high fan-out
-    - Why B-Trees Work Well on Disk
+      
+  - Why B-Trees Work Well on Disk
+    
       Each node is sized to match a disk block
+    
       One disk read retrieves many keys
+    
       Fewer levels → fewer disk I/O operations
   
 🍃 B+-Tree
   What Is a B+-Tree?
-    - A B+-Tree is an optimized version of the B-Tree, designed specifically for database indexing.
-    Key Differences from B-Tree
-    Internal nodes store only keys
-    All actual data pointers are stored at the leaf level
-    Leaf nodes are linked together
-    This structure allows both efficient search and efficient sequential access.
+  
+   - A B+-Tree is an optimized version of the B-Tree, designed specifically for database indexing.
+     
+   Key Differences from B-Tree
+    
+  Internal nodes store only keys
+  
+  All actual data pointers are stored at the leaf level
+  
+  Leaf nodes are linked together
+  
+  This structure allows both efficient search and efficient sequential access.
 
    ![Alt text](https://i.ytimg.com/vi/JWSObwhGGxY/maxresdefault.jpg)
 
