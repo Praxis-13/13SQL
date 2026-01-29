@@ -26,4 +26,6 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
 - How Indexing Works:
     Without an index, the database management system (DBMS) performs a full table scan, checking every single row to find a match, which is slow for large tables       (O(n) time complexity).
   
-    With an index, the DBMS uses an efficient data structure, commonly a B-tree, which stores the values from the indexed column(s) in a sorted order along with        pointers to the physical location of the full record on the disk. This allows the database to quickly narrow down the search (O(log n) time complexity) and         access only the relevant data, significantly reducing disk I/O. 
+    With an index, the DBMS uses an efficient data structure, commonly a B-tree, which stores the values from the indexed column(s) in a sorted order along with        pointers to the physical location of the full record on the disk. This allows the database to quickly narrow down the search (O(log n) time complexity) and         access only the relevant data, significantly reducing disk I/O.
+![Alt text]([https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/images/Chapter10/10_01_DiskMechanism.jpg](https://media.geeksforgeeks.org/wp-content/uploads/20240306162155/Primmary-Index.jpg))
+  
