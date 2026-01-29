@@ -41,7 +41,7 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
 
   ![Alt text](https://media.geeksforgeeks.org/wp-content/uploads/20230620132852/ezgifcom-gif-maker.jpg)
 
-  # M-way search trees
+# M-way search trees
    - Binary Search and m-way Search as Algorithms
      Binary Search:
          This algorithm finds an item in a sorted list by repeatedly dividing the search interval in half. It has a time complexity of O(log n) and is very efficient        for large datasets when data is already in memory and sorted.
@@ -54,4 +54,30 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
     Indexing:
         When you create an index on a column in SQL, the database engine builds a B-tree (or a variation) in the background. When a query uses that indexed column          in a WHERE clause, the engine traverses the B-tree using the logic of an m-way search to quickly find the physical location of the requested data, avoiding         a slow full table scan (O(n) complexity). 
 
-              ![Alt text](https://miro.medium.com/v2/resize:fit:744/0*Ol_j83LNDWMQkdnw.gif)
+       ![Alt text](https://miro.medium.com/v2/resize:fit:744/0*Ol_j83LNDWMQkdnw.gif)
+
+# B, B+ trees (insertion, deletion)
+🌳 B-Tree
+  What Is a B-Tree?
+    - A B-Tree is a balanced, multi-way search tree designed to work efficiently with disk storage.
+      Key Characteristics
+      Each node can have multiple keys and children
+      Keys and data pointers may appear in both internal and leaf nodes
+      All leaf nodes are at the same level
+      Tree height remains small due to high fan-out
+    - Why B-Trees Work Well on Disk
+      Each node is sized to match a disk block
+      One disk read retrieves many keys
+      Fewer levels → fewer disk I/O operations
+🍃 B+-Tree
+  What Is a B+-Tree?
+    - A B+-Tree is an optimized version of the B-Tree, designed specifically for database indexing.
+    Key Differences from B-Tree
+    Internal nodes store only keys
+    All actual data pointers are stored at the leaf level
+    Leaf nodes are linked together
+    This structure allows both efficient search and efficient sequential access.
+
+   ![Alt text](https://i.ytimg.com/vi/JWSObwhGGxY/maxresdefault.jpg)
+
+   ![Alt text](https://iq.opengenus.org/content/images/2018/06/B--inser.jpg.png)
