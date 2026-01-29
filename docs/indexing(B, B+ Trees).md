@@ -31,10 +31,12 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
 ![Alt text](https://media.geeksforgeeks.org/wp-content/uploads/20240306162155/Primmary-Index.jpg)
 
 # Multilevel indexing
-  Multilevel indexing in SQL is an indexing strategy used to manage extremely large indexes by creating a hierarchical, tree-like structure (typically using B-         trees or B+ trees). This approach reduces the number of disk accesses required to find a record, significantly speeding up query performance when a single-       level index is too large to fit entirely in main memory. 
-    Why It's Used
-  In large databases, a single index file might contain millions of entries and occupy numerous disk blocks. Searching this large index would still involve many        slow disk I/O operations. Multilevel indexing solves this problem by: 
-  Reducing Disk I/O: The index itself is broken down into smaller, manageable blocks. Higher-level index blocks, which are much smaller, can be kept in main             memory,   eliminating the need for disk reads for those levels.
-  Improving Search Speed: The hierarchical structure allows the database management system (DBMS) to quickly navigate through the top-level index to find the             correct block in the next level, and so on, until the pointer to the actual data is located. This minimizes the search space at each step.
+  Multilevel indexing in SQL is an indexing strategy used to manage extremely large indexes by creating a hierarchical, tree-like structure (typically using B-         trees or B+ trees). This approach reduces the number of disk accesses required to find a record, significantly speeding up query performance when a single-         level index is too large to fit entirely in main memory. 
+  - Why It's Used
+    In large databases, a single index file might contain millions of entries and occupy numerous disk blocks. Searching this large index would still involve many      slow disk I/O operations. Multilevel indexing solves this problem by: 
+    - Reducing Disk I/O:
+      The index itself is broken down into smaller, manageable blocks. Higher-level index blocks, which are much smaller, can be kept in main          memory,             eliminating the need for disk reads for those levels.
+  - Improving Search Speed:
+      The hierarchical structure allows the database management system (DBMS) to quickly navigate through the top-level index to find the             correct block       in the next level, and so on, until the pointer to the actual data is located. This minimizes the search space at each step.
 
   ![Alt text](https://media.geeksforgeeks.org/wp-content/uploads/20230620132852/ezgifcom-gif-maker.jpg)
