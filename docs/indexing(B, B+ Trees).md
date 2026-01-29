@@ -11,7 +11,7 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
    ⊙ Each working surface is divided into a number of concentric rings called tracks. The collection of all tracks that are the same distance from the edge of the          platter, ( i.e. all tracks immediately above one another in the following diagram ) is called a cylinder.
    ⊙ Each track is further divided into sectors, traditionally containing 512 bytes of data each, although some modern disks occasionally use larger sector sizes. (        Sectors also include a header and a trailer, including checksum information among other things. Larger sector sizes reduce the fraction of the disk consumed by        headers and trailers, but increase internal fragmentation and the amount of disk that must be marked bad in the case of errors. )
    ⊙ The data on a hard drive is read by read-write heads. The standard configuration ( shown below ) uses one head per surface, each on a separate arm, and                controlled  by a common arm assembly which moves all heads simultaneously from one cylinder to another. ( Other configurations, including independent read-            write heads, may speed up disk access, but involve serious technical difficulties. )
+   
    ⊙ The storage capacity of a traditional disk drive is equal to the number of heads ( i.e. the number of working surfaces ), times the number of tracks per               surface, times the number of sectors per track, times the number of bytes per sector. A particular physical block of data is specified by providing the head-          sector-cylinder number at which it is located.
     ![Alt text](https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/images/Chapter10/10_01_DiskMechanism.jpg)
 
-    
