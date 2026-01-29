@@ -53,3 +53,5 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
         The primary reason for using m-way search trees in databases is to minimize the number of disk I/O operations. By storing multiple keys and pointers in a           single "disk block" (an efficient unit of disk reading/writing), more information is retrieved with each read operation, making searches faster than a pure         binary tree (which would require more disk reads).
     Indexing:
         When you create an index on a column in SQL, the database engine builds a B-tree (or a variation) in the background. When a query uses that indexed column          in a WHERE clause, the engine traverses the B-tree using the logic of an m-way search to quickly find the physical location of the requested data, avoiding         a slow full table scan (O(n) complexity). 
+
+    ![Alt text](https://miro.medium.com/v2/resize:fit:744/0*Ol_j83LNDWMQkdnw.gif)
