@@ -69,6 +69,7 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
       Each node is sized to match a disk block
       One disk read retrieves many keys
       Fewer levels → fewer disk I/O operations
+  
 🍃 B+-Tree
   What Is a B+-Tree?
     - A B+-Tree is an optimized version of the B-Tree, designed specifically for database indexing.
