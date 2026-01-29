@@ -54,4 +54,4 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
     Indexing:
         When you create an index on a column in SQL, the database engine builds a B-tree (or a variation) in the background. When a query uses that indexed column          in a WHERE clause, the engine traverses the B-tree using the logic of an m-way search to quickly find the physical location of the requested data, avoiding         a slow full table scan (O(n) complexity). 
 
-    ![Alt text](https://miro.medium.com/v2/resize:fit:744/0*Ol_j83LNDWMQkdnw.gif)
+              ![Alt text](https://miro.medium.com/v2/resize:fit:744/0*Ol_j83LNDWMQkdnw.gif)
