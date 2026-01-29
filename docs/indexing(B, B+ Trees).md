@@ -13,3 +13,5 @@ B-Trees and B+-Trees are special tree-based data structures designed specificall
    ⊙ The data on a hard drive is read by read-write heads. The standard configuration ( shown below ) uses one head per surface, each on a separate arm, and                controlled  by a common arm assembly which moves all heads simultaneously from one cylinder to another. ( Other configurations, including independent read-            write heads, may speed up disk access, but involve serious technical difficulties. )
    ⊙ The storage capacity of a traditional disk drive is equal to the number of heads ( i.e. the number of working surfaces ), times the number of tracks per               surface, times the number of sectors per track, times the number of bytes per sector. A particular physical block of data is specified by providing the head-          sector-cylinder number at which it is located.
     ![Alt text](https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/images/Chapter10/10_01_DiskMechanism.jpg)
+
+    
