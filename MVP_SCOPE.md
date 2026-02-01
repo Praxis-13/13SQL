@@ -31,13 +31,13 @@
 
 ## Global Rules
 
-Commands are case-insensitive
-Whitespace and empty lines are ignored
-Multiple commands can be given in a single line, separated by ;
-Invalid commands return errors but do not crash the program
+- Commands are case-insensitive
+- Whitespace and empty lines are ignored
+- Multiple commands can be given in a single line, separated by ;
+- Invalid commands return errors but do not crash the program
 
 ## Out of Scope (Phase 2+)
-Column definitions, types, schema changes
-UPDATE, DELETE, WHERE, ORDER BY, LIMIT, JOIN
-Transactions, concurrency, multi-table queries
-Complex row formats or compression
+- Column definitions, types, schema changes
+- UPDATE, DELETE, WHERE, ORDER BY, LIMIT, JOIN
+- Transactions, concurrency, multi-table queries
+- Complex row formats or compression
