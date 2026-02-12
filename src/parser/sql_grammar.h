@@ -16,9 +16,9 @@ typedef enum SqlStatementKind
      * These are the statements the first version of the parser and executor
      * will fully support and must remain stable during the MVP.
      */
-    SQL_STMT_CREATE_TABLE = 0,
-    SQL_STMT_SELECT,
-    SQL_STMT_INSERT,
+    SQL_CREATE_TABLE = 0,
+    SQL_SELECT,
+    SQL_INSERT,
 
     /*
      * FUTURE STATEMENTS (NOT REQUIRED FOR MVP)
@@ -29,33 +29,33 @@ typedef enum SqlStatementKind
      */
 
     /* Data manipulation */
-    SQL_STMT_UPDATE,
-    SQL_STMT_DELETE,
-    SQL_STMT_MERGE,
+    SQL_UPDATE,
+    SQL_DELETE,
+    SQL_MERGE,
 
     /* Data definition */
-    SQL_STMT_DROP_TABLE,
-    SQL_STMT_ALTER_TABLE,
-    SQL_STMT_CREATE_INDEX,
-    SQL_STMT_DROP_INDEX,
-    SQL_STMT_CREATE_VIEW,
-    SQL_STMT_DROP_VIEW,
+    SQL_DROP_TABLE,
+    SQL_ALTER_TABLE,
+    SQL_CREATE_INDEX,
+    SQL_DROP_INDEX,
+    SQL_CREATE_VIEW,
+    SQL_DROP_VIEW,
 
     /* Transaction control */
-    SQL_STMT_BEGIN,
-    SQL_STMT_COMMIT,
-    SQL_STMT_ROLLBACK,
+    SQL_BEGIN,
+    SQL_COMMIT,
+    SQL_ROLLBACK,
 
     /* Schema / catalog */
-    SQL_STMT_CREATE_SCHEMA,
-    SQL_STMT_DROP_SCHEMA,
+    SQL_CREATE_SCHEMA,
+    SQL_DROP_SCHEMA,
 
     /* Utility / administrative */
-    SQL_STMT_EXPLAIN,
-    SQL_STMT_ANALYZE,
-    SQL_STMT_VACUUM,
+    SQL_EXPLAIN,
+    SQL_ANALYZE,
+    SQL_VACUUM,
 
-    SQL_STMT_INVALID /* Sentinel for errors / unknown */
+    SQL_INVALID /* Sentinel for errors / unknown */
 } SqlStatementKind;
 
 #endif /* SQL_GRAMMAR_H */

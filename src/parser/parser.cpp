@@ -1,10 +1,5 @@
 #include "parser.h"
 
-#include <cctype>
-#include <fstream>
-#include <iostream>
-#include <sstream>
-
 namespace
 {
 // Trims leading and trailing ASCII whitespace from a string.

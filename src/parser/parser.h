@@ -11,7 +11,10 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-
+#include <cctype>
+#include <fstream>
+#include <iostream>
+#include <sstream>
 typedef enum SqlErrorType
 {
     SQL_ERROR_SYNTAX,

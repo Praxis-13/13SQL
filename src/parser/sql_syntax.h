@@ -11,38 +11,38 @@
 
 typedef enum SqlBinaryOp
 {
-    SQL_OP_EQ,      /* =  (equality) */
-    SQL_OP_NE,      /* != or <> (inequality) */
-    SQL_OP_LT,      /* <  (less than) */
-    SQL_OP_LE,      /* <= (less or equal) */
-    SQL_OP_GT,      /* >  (greater than) */
-    SQL_OP_GE,      /* >= (greater or equal) */
-    SQL_OP_PLUS,    /* +  (addition) */
-    SQL_OP_MINUS,   /* -  (subtraction) */
-    SQL_OP_STAR,    /* *  (multiplication) */
-    SQL_OP_SLASH,   /* /  (division) */
-    SQL_OP_PERCENT, /* %  (modulo) */
-    SQL_OP_AND,     /* AND (logical and) */
-    SQL_OP_OR,      /* OR  (logical or) */
-    SQL_OP_INVALID  /* sentinel for unknown/error */
+    OP_EQ,      /* =  (equality) */
+    OP_NE,      /* != or <> (inequality) */
+    OP_LT,      /* <  (less than) */
+    OP_LE,      /* <= (less or equal) */
+    OP_GT,      /* >  (greater than) */
+    OP_GE,      /* >= (greater or equal) */
+    OP_PLUS,    /* +  (addition) */
+    OP_MINUS,   /* -  (subtraction) */
+    OP_STAR,    /* *  (multiplication) */
+    OP_SLASH,   /* /  (division) */
+    OP_PERCENT, /* %  (modulo) */
+    OP_AND,     /* AND (logical and) */
+    OP_OR,      /* OR  (logical or) */
+    OP_INVALID  /* sentinel for unknown/error */
 } SqlBinaryOp;
 
 typedef enum SqlUnaryOp
 {
-    SQL_UNARY_PLUS,   /* +  (unary plus) */
-    SQL_UNARY_MINUS,  /* -  (unary minus/negation) */
-    SQL_UNARY_NOT,    /* NOT (logical negation) */
-    SQL_UNARY_INVALID /* sentinel for unknown/error */
+    UNARY_PLUS,   /* +  (unary plus) */
+    UNARY_MINUS,  /* -  (unary minus/negation) */
+    UNARY_NOT,    /* NOT (logical negation) */
+    UNARY_INVALID /* sentinel for unknown/error */
 } SqlUnaryOp;
 
 typedef enum SqlConflictAction
 {
-    SQL_CONFLICT_ROLLBACK, /* rollback transaction on conflict */
-    SQL_CONFLICT_ABORT,    /* abort statement on conflict */
-    SQL_CONFLICT_REPLACE,  /* replace existing row on conflict */
-    SQL_CONFLICT_FAIL,     /* fail statement on conflict */
-    SQL_CONFLICT_IGNORE,   /* ignore row on conflict */
-    SQL_CONFLICT_INVALID   /* sentinel for unknown/error */
+    CONFLICT_ROLLBACK, /* rollback transaction on conflict */
+    CONFLICT_ABORT,    /* abort statement on conflict */
+    CONFLICT_REPLACE,  /* replace existing row on conflict */
+    CONFLICT_FAIL,     /* fail statement on conflict */
+    CONFLICT_IGNORE,   /* ignore row on conflict */
+    CONFLICT_INVALID   /* sentinel for unknown/error */
 } SqlConflictAction;
 
 #endif /* SQL_SYNTAX_H */
