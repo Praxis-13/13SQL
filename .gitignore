@@ -1,0 +1,6 @@
+PROJECT_MAP.md
+bin/
+*.o
+*.a
+*.so
+.vscode/

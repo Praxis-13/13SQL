@@ -2,8 +2,12 @@
 
 ## 1. Overview
 
-**13SQL** is a C-language library that implements a **self-contained, high-reliability, full-featured, serverless SQL database engine**.
-Unlike client-server databases, 13SQL integrates directly into applications, storing data in a **single cross-platform file** while providing full ACID compliance.
+**13SQL** provides both:
+
+- a **static library** (`lib13sql.a`) containing the database engine components
+- a **CLI executable** (`bin/13sql`) for development/testing (reads SQL from stdin or a file)
+
+Unlike client-server databases, 13SQL is designed to be **embedded/serverless**: it can integrate directly into applications, storing data in a **single cross-platform file** while providing full ACID compliance.
 
 It is widely used in applications ranging from embedded systems to mobile devices, desktop apps, and even browsers.
 
@@ -20,6 +24,12 @@ It is widely used in applications ranging from embedded systems to mobile device
 * **Full SQL Support** – Including joins, triggers, views, subqueries, and complex queries.
 
 ---
+
+## Build (current)
+
+- `make`: build the main executable `bin/13sql`
+- `make lib`: build the static library `lib13sql.a`
+- `make parser`: build the parser test executable `bin/simple_parser`
 
 ## 3. Architecture Overview
 
