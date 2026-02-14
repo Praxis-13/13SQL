@@ -1,15 +1,26 @@
+# 13SQL clang-format: tabs, K&R braces, 100-col limit.
+
 BasedOnStyle: LLVM
+
+# Indentation: tabs
 IndentWidth: 4
 TabWidth: 4
-UseTab: Never
+UseTab: ForIndentation
+
 ColumnLimit: 100
-BreakBeforeBraces: Allman
+
+# K&R brace style: opening brace on same line
+BreakBeforeBraces: Attach
+
 AllowShortIfStatementsOnASingleLine: false
 AllowShortLoopsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
+
 PointerAlignment: Left
 SpaceBeforeParens: ControlStatements
+
 AlignConsecutiveAssignments: true
 AlignConsecutiveDeclarations: true
+
 SortIncludes: true
 IncludeBlocks: Regroup

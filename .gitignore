@@ -1,4 +1,5 @@
 PROJECT_MAP.md
+build/
 bin/
 *.o
 *.a

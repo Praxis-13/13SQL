@@ -7,35 +7,31 @@
 #ifndef SIMPLE_PARSER_H
 #define SIMPLE_PARSER_H
 
-#include <istream>
-#include <stdexcept>
-#include <string>
-#include <vector>
 #include <cctype>
 #include <fstream>
 #include <iostream>
+#include <istream>
 #include <sstream>
-typedef enum SqlErrorType
-{
-    SQL_ERROR_SYNTAX,
-    SQL_ERROR_UNSUPPORTED,
-    SQL_ERROR_IO,
-    SQL_ERROR_INTERNAL
+#include <stdexcept>
+#include <string>
+#include <vector>
+typedef enum SqlErrorType {
+	SQL_ERROR_SYNTAX,
+	SQL_ERROR_UNSUPPORTED,
+	SQL_ERROR_IO,
+	SQL_ERROR_INTERNAL
 } SqlErrorType;
 
-class SqlError : public std::runtime_error
-{
+class SqlError : public std::runtime_error {
   public:
-    // Constructs a typed SQL error with an optional 1-based line number.
-    // Input: error type, line number (0 if unknown), and message; Output: exception object to
-    // throw/catch. Line number refers to the start of the failing statement when available.
-    SqlError(SqlErrorType type, int line, const std::string& message)
-        : std::runtime_error(message), type(type), line(line)
-    {
-    }
+	// Constructs a typed SQL error with an optional 1-based line number.
+	// Input: error type, line number (0 if unknown), and message; Output: exception object to
+	// throw/catch. Line number refers to the start of the failing statement when available.
+	SqlError(SqlErrorType type, int line, const std::string& message)
+	    : std::runtime_error(message), type(type), line(line) {}
 
-    SqlErrorType type;
-    int          line;
+	SqlErrorType type;
+	int          line;
 };
 
 std::vector<std::string> parse_sql_stream(std::istream& in);
@@ -43,5 +39,26 @@ std::vector<std::string> parse_sql_stream(std::istream& in);
 std::vector<std::string> parse_sql_file(const std::string& path);
 
 std::vector<std::string> parse_sql_stdin();
+
+/* Tokenizer-based command parsing: structure only, no execution or schema access. */
+
+#include "tokenizer.h"
+
+typedef enum CommandType { CMD_CREATE_TABLE, CMD_INSERT_INTO, CMD_SELECT_FROM } CommandType;
+
+struct ParsedCommand {
+	CommandType              type;
+	std::string              table_name;
+	std::vector<std::string> values; /* only for CMD_INSERT_INTO */
+	std::vector<Token>       tokens; /* full token list for downstream stages (AST, etc.) */
+};
+
+ParsedCommand parse_statement(const std::string& stmt, int line);
+
+std::vector<ParsedCommand> parse_sql_stream_commands(std::istream& in);
+
+std::vector<ParsedCommand> parse_sql_file_commands(const std::string& path);
+
+std::vector<ParsedCommand> parse_sql_stdin_commands();
 
 #endif /* SIMPLE_PARSER_H */

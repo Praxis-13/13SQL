@@ -1,7 +1,7 @@
 /*
  * Top-level CLI entry point for 13SQL MVP.
- * Reads SQL from a file path (argv[1]) or stdin and delegates to the simple parser.
- * Returns 0 on success after printing parsed statements, non-zero on clear parse or I/O errors.
+ * Reads SQL from a file path (argv[1]) or stdin; tokenizes and parses to structured commands.
+ * Prints one line per parsed command (no execution). Returns non-zero on parse or I/O errors.
  */
 
 #include "13sql.h"
@@ -9,56 +9,69 @@
 #include <exception>
 #include <iostream>
 
-static const char* sql_error_type_string(SqlErrorType type)
-{
-    switch (type)
-    {
-    case SQL_ERROR_SYNTAX:
-        return "syntax";
-    case SQL_ERROR_UNSUPPORTED:
-        return "unsupported";
-    case SQL_ERROR_IO:
-        return "io";
-    default:
-        return "internal";
-    }
+static const char* sql_error_type_string(SqlErrorType type) {
+	switch (type) {
+	case SQL_ERROR_SYNTAX:
+		return "syntax";
+	case SQL_ERROR_UNSUPPORTED:
+		return "unsupported";
+	case SQL_ERROR_IO:
+		return "io";
+	default:
+		return "internal";
+	}
 }
 
-int main(int argc, char** argv)
-{
-    /*
-     * Entry for the whole project CLI during MVP.
-     * Input: optional SQL file path as argv[1], otherwise reads SQL from stdin.
-     * Output: prints each accepted MVP SQL statement on its own line or an error message to stderr.
-     */
-    try
-    {
-        std::vector<std::string> stmts;
+static void print_command(const ParsedCommand& cmd) {
+	switch (cmd.type) {
+	case CMD_CREATE_TABLE:
+		std::cout << "CREATE_TABLE " << cmd.table_name << "\n";
+		break;
+	case CMD_INSERT_INTO:
+		std::cout << "INSERT_INTO " << cmd.table_name << " (";
+		for (std::size_t i = 0; i < cmd.values.size(); ++i) {
+			if (i > 0)
+				std::cout << ", ";
+			std::cout << cmd.values[i];
+		}
+		std::cout << ")\n";
+		break;
+	case CMD_SELECT_FROM:
+		std::cout << "SELECT_FROM " << cmd.table_name << "\n";
+		break;
+	}
 
-        if (argc > 1)
-            stmts = parse_sql_file(argv[1]);
+	std::cout << "  tokens: [";
+	for (std::size_t i = 0; i < cmd.tokens.size(); ++i) {
+		if (i > 0)
+			std::cout << ", ";
+		std::cout << token_type_str(cmd.tokens[i].type) << "(\"" << cmd.tokens[i].value << "\")";
+	}
+	std::cout << "]\n";
+}
 
-        else
-            stmts = parse_sql_stdin();
+int main(int argc, char** argv) {
+	try {
+		std::vector<ParsedCommand> commands;
 
-        for (const auto& s : stmts)
+		if (argc > 1)
+			commands = parse_sql_file_commands(argv[1]);
+		else
+			commands = parse_sql_stdin_commands();
 
-            std::cout << s;
+		for (const auto& cmd : commands)
+			print_command(cmd);
 
-        return 0;
-    }
-    catch (const SqlError& ex)
-    {
-        std::cerr << sql_error_type_string(ex.type) << " error";
-        if (ex.line > 0)
-            std::cerr << " (line " << ex.line << ")";
+		return 0;
+	} catch (const SqlError& ex) {
+		std::cerr << sql_error_type_string(ex.type) << " error";
+		if (ex.line > 0)
+			std::cerr << " (line " << ex.line << ")";
 
-        std::cerr << ": " << ex.what() << '\n';
-        return 1;
-    }
-    catch (const std::exception& ex)
-    {
-        std::cerr << "13sql error: " << ex.what() << '\n';
-        return 1;
-    }
+		std::cerr << ": " << ex.what() << '\n';
+		return 1;
+	} catch (const std::exception& ex) {
+		std::cerr << "13sql error: " << ex.what() << '\n';
+		return 1;
+	}
 }
