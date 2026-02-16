@@ -18,10 +18,12 @@ static int is_whitespace_only(const char *s)
 int main(void)
 {
     char line[1024];
-
+    write(1,"13DB: Release 0.0.1 - Development\n", 34);
+    write(1, "MVP Database\n\n", 14);
+    write(1, "Type \"exit\" to quit\n\n", 21);
     while (1)
     {
-        write(1, "13db > ", 7);
+        write(1, "13SQL > ", 8);
 
         if (!fgets(line, sizeof(line), stdin))
             break;
@@ -33,7 +35,7 @@ int main(void)
 
         if (strcmp(line, "exit") == 0)
         {
-            write(1, "Bye!\n", 5);
+            write(1, "Bye! see you later \n", 21);
             return 0;
         }
 
