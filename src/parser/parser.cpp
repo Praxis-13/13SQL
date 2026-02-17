@@ -267,6 +267,9 @@ static std::string read_all(std::istream& in) {
 	oss << in.rdbuf();
 	return oss.str();
 }
+// Reads input line into a string buffer.
+// Input: open std::istream; Output: string containing all characters until \n.
+// Assumes the stream is in a good state before calling.
 static std::string read_line(std::istream& in) {
     std::string line;
     std::getline(in, line);
