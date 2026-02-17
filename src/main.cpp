@@ -50,47 +50,16 @@ static void print_command(const ParsedCommand& cmd) {
 	std::cout << "]\n";
 }
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <ctype.h>
-/*
-static int is_whitespace_only(const char *s)
-{
-    while (*s)
-    {
-        if (!isspace((unsigned char)*s))
-            return 0;
-        s++;
-    }
-    return 1;
-}*/
 
 int command_loop(void)
 {
-   // char line[1024];
 	std::cout<< "13DB: Release 0.0.1 - Development" << std::endl;
     std::cout<<"MVP Database\n" << std::endl;
-	std::cout<< "Type \"exit\" to quit\n" << std::endl;
+	std::cout<< "Type \"exit;\" to quit\n" << std::endl;
 	std::vector<ParsedCommand> commands;
     while (1)
     {
 		std::cout<< "13SQL > ";
-/*
-        if (!fgets(line, sizeof(line), stdin))
-            break;
-
-        line[strcspn(line, "\n")] = '\0';
-
-        if (line[0] == '\0' || is_whitespace_only(line))
-            continue;
-
-        if (strcmp(line, "exit") == 0)
-        {
-			std::cout<< "Bye! see you later " <<std::endl;
-            return 0;
-        }*/
 		try{
 			commands = parse_sql_stdin_commands();
 			for (const auto& cmd : commands)
@@ -102,10 +71,6 @@ int command_loop(void)
 
 			std::cerr << ": " << ex.what() << '\n';
 		}
-        // TODO:
-        // parse_result = parse(line);
-        // if parse_error -> print error; continue;
-        // exec(parse_result);
     }
     return 0;
 }
