@@ -284,9 +284,14 @@ static std::vector<ParsedCommand> parse_sql_line_commands_impl(std::istream& in)
 		std::string stmt = trim(span.stmt);
 		if (stmt.empty() || stmt.back() != ';')
 			continue;
+
+		if (starts_with_icase(stmt, "EXIT"))
+			std::exit(0);
+		
 		if (!starts_with_icase(stmt, "CREATE") && !starts_with_icase(stmt, "INSERT") &&
 		    !starts_with_icase(stmt, "SELECT"))
 			throw SqlError(SQL_ERROR_UNSUPPORTED, span.start_line, "Unsupported command for MVP.");
+
 
 		commands.push_back(::parse_statement(span.stmt, span.start_line));
 	}
