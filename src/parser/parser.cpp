@@ -267,7 +267,32 @@ static std::string read_all(std::istream& in) {
 	oss << in.rdbuf();
 	return oss.str();
 }
+static std::string read_line(std::istream& in) {
+    std::string line;
+    std::getline(in, line);
+    return line;
+}
 
+static std::vector<ParsedCommand> parse_sql_line_commands_impl(std::istream& in) {
+	const std::string sql   = read_line(in);
+	const auto        spans = split_statements(sql);
+
+	std::vector<ParsedCommand> commands;
+	commands.reserve(spans.size());
+
+	for (const auto& span : spans) {
+		std::string stmt = trim(span.stmt);
+		if (stmt.empty() || stmt.back() != ';')
+			continue;
+		if (!starts_with_icase(stmt, "CREATE") && !starts_with_icase(stmt, "INSERT") &&
+		    !starts_with_icase(stmt, "SELECT"))
+			throw SqlError(SQL_ERROR_UNSUPPORTED, span.start_line, "Unsupported command for MVP.");
+
+		commands.push_back(::parse_statement(span.stmt, span.start_line));
+	}
+
+	return commands;
+}
 static std::vector<ParsedCommand> parse_sql_stream_commands_impl(std::istream& in) {
 	const std::string sql   = read_all(in);
 	const auto        spans = split_statements(sql);
@@ -366,5 +391,5 @@ std::vector<ParsedCommand> parse_sql_file_commands(const std::string& path) {
 }
 
 std::vector<ParsedCommand> parse_sql_stdin_commands() {
-	return parse_sql_stream_commands_impl(std::cin);
+	return parse_sql_line_commands_impl(std::cin);
 }

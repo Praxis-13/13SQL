@@ -56,9 +56,9 @@ int main(int argc, char** argv) {
 
 		if (argc > 1)
 			commands = parse_sql_file_commands(argv[1]);
-		else
+		else{
 			commands = parse_sql_stdin_commands();
-
+		}
 		for (const auto& cmd : commands)
 			print_command(cmd);
 

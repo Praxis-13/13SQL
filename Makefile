@@ -1,4 +1,4 @@
-CXX         := clang++
+CXX         := g++
 CC          := clang
 SRC_DIR     := src
 BUILD_DIR   := build
