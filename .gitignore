@@ -5,3 +5,6 @@ bin/
 *.a
 *.so
 .vscode/
+*.pyc
+__pycache__/
+*.d

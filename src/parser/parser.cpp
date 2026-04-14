@@ -101,6 +101,70 @@ static ParsedCommand parse_tokens(const std::vector<Token>& tokens, std::size_t&
 	               "SELECT * FROM ...");
 }
 
+/* Builds an SqlCommand (AST-lite) directly from a token stream.
+ * Input: token list, mutable position cursor, 1-based line; Output: SqlCommand.
+ * Reuses the same expect_* helpers as parse_tokens; preserves literal type info. */
+static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t& pos, int line) {
+	if (pos >= tokens.size() || tokens[pos].type != TOKEN_KEYWORD)
+		throw SqlError(SQL_ERROR_SYNTAX, line, "Expected command (CREATE, INSERT, or SELECT).");
+
+	const std::string& kw = tokens[pos].value;
+
+	if (kw == "CREATE") {
+		expect_keyword(tokens, pos, line, "CREATE");
+		expect_keyword(tokens, pos, line, "TABLE");
+		std::string table = expect_identifier(tokens, pos, line);
+		expect_symbol(tokens, pos, line, ';');
+		return SqlCommand{SQL_CREATE_TABLE, CreateTableCmd{table}};
+	}
+
+	if (kw == "INSERT") {
+		expect_keyword(tokens, pos, line, "INSERT");
+		expect_keyword(tokens, pos, line, "INTO");
+		std::string table = expect_identifier(tokens, pos, line);
+		expect_keyword(tokens, pos, line, "VALUES");
+		expect_symbol(tokens, pos, line, '(');
+
+		std::vector<SqlLiteral> values;
+		auto                    push_literal = [&]() {
+            if (pos >= tokens.size())
+                throw SqlError(SQL_ERROR_SYNTAX, line, "Expected literal value.");
+            const Token& tok = tokens[pos];
+            if (tok.type == TOKEN_LITERAL_INT)
+                values.push_back(SqlLiteral{SqlLiteral::LIT_INTEGER, tok.value});
+            else if (tok.type == TOKEN_LITERAL_STRING)
+                values.push_back(SqlLiteral{SqlLiteral::LIT_STRING, tok.value});
+            else
+                throw SqlError(SQL_ERROR_SYNTAX, line, "Expected literal value.");
+            ++pos;
+		};
+
+		push_literal();
+		while (pos < tokens.size() && tokens[pos].type == TOKEN_SYMBOL &&
+		       tokens[pos].value == ",") {
+			++pos;
+			push_literal();
+		}
+
+		expect_symbol(tokens, pos, line, ')');
+		expect_symbol(tokens, pos, line, ';');
+		return SqlCommand{SQL_INSERT, InsertCmd{table, std::move(values)}};
+	}
+
+	if (kw == "SELECT") {
+		expect_keyword(tokens, pos, line, "SELECT");
+		expect_symbol(tokens, pos, line, '*');
+		expect_keyword(tokens, pos, line, "FROM");
+		std::string table = expect_identifier(tokens, pos, line);
+		expect_symbol(tokens, pos, line, ';');
+		return SqlCommand{SQL_SELECT, SelectCmd{table, true}};
+	}
+
+	throw SqlError(SQL_ERROR_UNSUPPORTED, line,
+	               "Unsupported command. Allowed: CREATE TABLE, INSERT INTO ... VALUES (...), "
+	               "SELECT * FROM ...");
+}
+
 namespace {
 
 // Trims leading and trailing ASCII whitespace from a string.
@@ -367,4 +431,59 @@ std::vector<ParsedCommand> parse_sql_file_commands(const std::string& path) {
 
 std::vector<ParsedCommand> parse_sql_stdin_commands() {
 	return parse_sql_stream_commands_impl(std::cin);
+}
+
+/* SqlCommand API: tokenize → parse_tokens_cmd → SqlCommand. */
+
+SqlCommand parse_command(const std::string& stmt, int line) {
+	std::vector<Token> tokens;
+	try {
+		tokens = tokenize(stmt);
+	} catch (const std::runtime_error& e) {
+		throw SqlError(SQL_ERROR_SYNTAX, line, e.what());
+	}
+
+	std::size_t pos = 0;
+	SqlCommand  cmd = parse_tokens_cmd(tokens, pos, line);
+
+	if (pos != tokens.size())
+		throw SqlError(SQL_ERROR_SYNTAX, line, "Unexpected tokens after command.");
+
+	return cmd;
+}
+
+static std::vector<SqlCommand> parse_commands_impl(std::istream& in) {
+	const std::string sql   = read_all(in);
+	const auto        spans = split_statements(sql);
+
+	std::vector<SqlCommand> commands;
+	commands.reserve(spans.size());
+
+	for (const auto& span : spans) {
+		std::string stmt = trim(span.stmt);
+		if (stmt.empty() || stmt.back() != ';')
+			continue;
+		if (!starts_with_icase(stmt, "CREATE") && !starts_with_icase(stmt, "INSERT") &&
+		    !starts_with_icase(stmt, "SELECT"))
+			throw SqlError(SQL_ERROR_UNSUPPORTED, span.start_line, "Unsupported command for MVP.");
+
+		commands.push_back(::parse_command(span.stmt, span.start_line));
+	}
+
+	return commands;
+}
+
+std::vector<SqlCommand> parse_commands(std::istream& in) {
+	return parse_commands_impl(in);
+}
+
+std::vector<SqlCommand> parse_commands_file(const std::string& path) {
+	std::ifstream file(path);
+	if (!file.is_open())
+		throw SqlError(SQL_ERROR_IO, 0, "Failed to open SQL file: " + path);
+	return parse_commands_impl(file);
+}
+
+std::vector<SqlCommand> parse_commands_stdin() {
+	return parse_commands_impl(std::cin);
 }

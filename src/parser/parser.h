@@ -42,6 +42,7 @@ std::vector<std::string> parse_sql_stdin();
 
 /* Tokenizer-based command parsing: structure only, no execution or schema access. */
 
+#include "ast.h"
 #include "tokenizer.h"
 
 typedef enum CommandType { CMD_CREATE_TABLE, CMD_INSERT_INTO, CMD_SELECT_FROM } CommandType;
@@ -60,5 +61,23 @@ std::vector<ParsedCommand> parse_sql_stream_commands(std::istream& in);
 std::vector<ParsedCommand> parse_sql_file_commands(const std::string& path);
 
 std::vector<ParsedCommand> parse_sql_stdin_commands();
+
+/* SqlCommand API: produces the AST-lite representation consumed by the executor. */
+
+/// Parses a single statement string into an SqlCommand.
+/// Input: statement text + 1-based line number; Output: SqlCommand or throws SqlError.
+SqlCommand parse_command(const std::string& stmt, int line);
+
+/// Parses all statements from a stream into SqlCommands.
+/// Input: open istream with SQL text; Output: ordered vector of SqlCommands.
+std::vector<SqlCommand> parse_commands(std::istream& in);
+
+/// Parses all statements from a file into SqlCommands.
+/// Input: filesystem path; Output: ordered vector of SqlCommands. Throws SqlError on I/O failure.
+std::vector<SqlCommand> parse_commands_file(const std::string& path);
+
+/// Parses all statements from stdin into SqlCommands.
+/// Input: reads std::cin until EOF; Output: ordered vector of SqlCommands.
+std::vector<SqlCommand> parse_commands_stdin();
 
 #endif /* SIMPLE_PARSER_H */

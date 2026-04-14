@@ -12,6 +12,9 @@
 /* Syntax: expression/operator enums; depends on sql_grammar.h. */
 #include "parser/sql_syntax.h"
 
+/* AST: command representation (data contract between parser and executor). */
+#include "parser/ast.h"
+
 /* Parser: stream/file/stdin parsing into a list of MVP statement strings. */
 #include "parser/parser.h"
 
