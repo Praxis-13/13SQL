@@ -22,37 +22,13 @@ static const char* sql_error_type_string(SqlErrorType type) {
 	}
 }
 
-static const char* literal_tag_str(SqlLiteral::Tag tag) {
-	return tag == SqlLiteral::LIT_INTEGER ? "int" : "str";
-}
+
 
 static void print_command(const SqlCommand& cmd) {
-	switch (cmd.kind) {
-	case SQL_CREATE_TABLE: {
-		const auto& c = std::get<CreateTableCmd>(cmd.data);
-		std::cout << "CREATE_TABLE " << c.table_name << "\n";
-		break;
+	for (const auto& tok : cmd.tokens) {
+		std::cout << "[" << token_type_str(tok.type) << ":" << tok.value << "] ";
 	}
-	case SQL_INSERT: {
-		const auto& c = std::get<InsertCmd>(cmd.data);
-		std::cout << "INSERT_INTO " << c.table_name << " (";
-		for (std::size_t i = 0; i < c.values.size(); ++i) {
-			if (i > 0)
-				std::cout << ", ";
-			std::cout << literal_tag_str(c.values[i].tag) << ":" << c.values[i].value;
-		}
-		std::cout << ")\n";
-		break;
-	}
-	case SQL_SELECT: {
-		const auto& c = std::get<SelectCmd>(cmd.data);
-		std::cout << "SELECT" << (c.select_all ? " *" : "") << " FROM " << c.table_name << "\n";
-		break;
-	}
-	default:
-		std::cout << "UNKNOWN_COMMAND\n";
-		break;
-	}
+	std::cout << "\n";
 }
 
 
@@ -121,7 +97,3 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 }
-
-
-
-

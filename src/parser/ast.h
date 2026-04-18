@@ -10,6 +10,7 @@
 #define AST_H
 
 #include "sql_grammar.h"
+#include "tokenizer.h"
 
 #include <string>
 #include <variant>
@@ -61,6 +62,7 @@ struct SelectCmd {
 struct SqlCommand {
 	SqlStatementKind                                   kind;
 	std::variant<CreateTableCmd, InsertCmd, SelectCmd> data;
+	std::vector<Token>                                 tokens;
 };
 
 #endif /* AST_H */

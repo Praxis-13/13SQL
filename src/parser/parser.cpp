@@ -115,7 +115,7 @@ static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t
 		expect_keyword(tokens, pos, line, "TABLE");
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
-		return SqlCommand{SQL_CREATE_TABLE, CreateTableCmd{table}};
+		return SqlCommand{SQL_CREATE_TABLE, CreateTableCmd{table}, {}};
 	}
 
 	if (kw == "INSERT") {
@@ -148,7 +148,7 @@ static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t
 
 		expect_symbol(tokens, pos, line, ')');
 		expect_symbol(tokens, pos, line, ';');
-		return SqlCommand{SQL_INSERT, InsertCmd{table, std::move(values)}};
+		return SqlCommand{SQL_INSERT, InsertCmd{table, std::move(values)}, {}};
 	}
 
 	if (kw == "SELECT") {
@@ -157,7 +157,7 @@ static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t
 		expect_keyword(tokens, pos, line, "FROM");
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
-		return SqlCommand{SQL_SELECT, SelectCmd{table, true}};
+		return SqlCommand{SQL_SELECT, SelectCmd{table, true}, {}};
 	}
 
 	throw SqlError(SQL_ERROR_UNSUPPORTED, line,
@@ -482,6 +482,7 @@ SqlCommand parse_command(const std::string& stmt, int line) {
 	if (pos != tokens.size())
 		throw SqlError(SQL_ERROR_SYNTAX, line, "Unexpected tokens after command.");
 
+	cmd.tokens = std::move(tokens);
 	return cmd;
 }
 
