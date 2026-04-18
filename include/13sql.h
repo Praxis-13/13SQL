@@ -16,7 +16,9 @@
 
 #include "parser/sql_keywords.h"
 #include "parser/sql_defs.h"
+#include "parser/ast_node.h"
 #include "parser/ast.h"
+#include "parser/ast_parser.h"
 #include "parser/parser.h"
 
 #endif /* THIRTEEN_SQL_H */

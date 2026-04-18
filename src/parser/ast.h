@@ -10,6 +10,7 @@
 #ifndef AST_H
 #define AST_H
 
+#include "ast_node.h"
 #include "sql_defs.h"
 #include "tokenizer.h"
 
@@ -61,6 +62,9 @@ struct SqlCommand {
 	SqlStatementKind                                   kind;
 	std::variant<CreateTableCmd, InsertCmd, SelectCmd> data;
 	std::vector<Token>                                 tokens;
+	int                                                line = 0; /* 1-based source line */
+	std::string                                        source; /* statement text after split/trim (for display) */
+	AstNodePtr                                         ast;    /* typed AST root; nullptr if not built */
 };
 
 #endif /* AST_H */

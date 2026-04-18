@@ -76,7 +76,7 @@ typedef enum SqlBinaryOp {
 } SqlBinaryOp;
 
 /* ---------------------------------------------------------------------------
- * Unary operators
+ * Unary operators oprations li kaykhdmo 3la lhaja nfsha bhal price + 100
  * -------------------------------------------------------------------------*/
 typedef enum SqlUnaryOp {
 	UNARY_PLUS,   /* +   unary plus */

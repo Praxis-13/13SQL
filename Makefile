@@ -10,7 +10,10 @@ PREFIX      ?= /usr/local
 BIN_INSTALL := $(PREFIX)/bin
 INC_INSTALL := $(PREFIX)/include
 INSTALL_HEADERS      := $(INCLUDE_DIR)/13sql.h
-INSTALL_PARSER_HEADERS := $(SRC_DIR)/parser/sql_grammar.h $(SRC_DIR)/parser/sql_syntax.h $(SRC_DIR)/parser/ast.h $(SRC_DIR)/parser/parser.h $(SRC_DIR)/parser/tokenizer.h
+INSTALL_PARSER_HEADERS := $(SRC_DIR)/parser/sql_defs.h $(SRC_DIR)/parser/sql_keywords.h \
+                          $(SRC_DIR)/parser/ast_node.h $(SRC_DIR)/parser/ast.h \
+                          $(SRC_DIR)/parser/ast_parser.h $(SRC_DIR)/parser/parser.h \
+                          $(SRC_DIR)/parser/tokenizer.h
 
 CXXFLAGS  := -Wall -Wextra -Werror -pedantic -std=c++17
 CFLAGS    := -Wall -Wextra -Werror -pedantic -std=c17
@@ -105,6 +108,7 @@ help:
 	@echo "  make            Build release (default)"
 	@echo "  make debug      Build with ASan + UBSan sanitizers"
 	@echo "  make run        Build release and execute (ARGS=file.sql)"
+	@echo "  ./bin/13sql --help   CLI usage, flags (-v/--verbose), run modes"
 	@echo "  make test       Build release and run Python integration tests"
 	@echo "  make clean      Remove all generated files"
 	@echo "  make format     Run clang-format on all source files"
