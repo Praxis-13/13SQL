@@ -4,6 +4,7 @@
 #include <iomanip> // <-- This is the missing piece that fixes your errors
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <string> // For the std::string used in main()
 using namespace std;
 void hexDump(const void* addr, int len) {
@@ -50,8 +51,8 @@ int main() {
 	header.slot_end_offset        = sizeof(PageHeader);
 	header.data_free_start_offset = 0xfff;
 	Page          page(pagePtr, header);
-	unsigned char row1[16] = {'I', 'a', 'a', 'a', 'a', 'a', 'a', 'a',
-	                          'a', 'a', 'a', 'a', 'a', 'a', 'a', 'X'};
+	unsigned char row1[16] = {'o', 'u', 's', 's', 'a', 'm', 'a', '9',
+	                          'e', 'r', '@', ':', 'm', 'a', 'i', 'l'};
 	unsigned char row2[16] = {'M', 'o', 'o', 'o', 'o', 'o', 'o', 'o',
 	                          'o', 'o', 'o', 'o', 'o', 'o', 'o', 'M'};
 	try {
@@ -61,12 +62,20 @@ int main() {
 		cout << e.what() << '\n';
 	}
 	try {
-		page.updateRow(row2, 16, 10);
-		page.updateRow(row2, 8, 2);
+		page.updateRow(row2, 16, 30);
+		page.updateRow(row2, 16, 60);
 	} catch (std::runtime_error& e) {
 		cout << e.what() << '\n';
 	}
-	hexDump(pagePtr, 0x1000);
+	//	hexDump(pagePtr, 0x1000);
+
+	for (auto row : page) {
+
+		for (int i = 0; i < row.row_size; i++)
+			cout << row.row_ptr[i];
+		cout << '\n';
+	}
+
 	delete[] pagePtr;
 	return 0;
 }

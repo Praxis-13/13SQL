@@ -2,6 +2,7 @@
 #define ROW_STORAGE_FORMAT_H
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #define PAGE_SIZE 0x1000
 #define OFFSET_MASK 0x7FFF
 #define FLAG_MASK 0x8000
@@ -49,6 +50,16 @@ class Page {
 
   public:
 	// metadata
+	struct Iterator {
+		Page*          parent;
+		unsigned int   row_size;
+		unsigned char* row_ptr;
+		unsigned int   current_index = 0;
+		Iterator(Page* parent);
+		Iterator operator*();
+		void     operator++();
+		bool     operator!=(const Iterator& other) const;
+	};
 	Page(unsigned char* pagePtr, PageHeader header);
 	void         setPageHeader(PageHeader iheader);
 	unsigned int getSlotOffset(Slot& slot);
@@ -65,10 +76,8 @@ class Page {
 	unsigned char* readRow();
 
 	// iteration over rows;
-	void* begin();
-	void* end();
-	void  operator++();
-	void  operator*();
+	Iterator begin();
+	Iterator end();
 };
 
 #endif

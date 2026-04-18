@@ -36,12 +36,12 @@ void Page::setSlotOffsetAndFlag(Slot& slot, uint16_t offset, bool valid) {
 }
 
 void Page::setSlotFlag(Slot& slot, bool valid) {
-	slot.offsetAndFlag = OFFSET_MASK | (valid ? FLAG_MASK : 0);
+	slot.offsetAndFlag = (slot.offsetAndFlag & OFFSET_MASK) | (valid ? FLAG_MASK : 0);
 }
 
 bool Page::isValidIndex(unsigned int index) {
 
-	return (index * sizeof(Slot)) + sizeof(PageHeader) > this->header->slot_end_offset;
+	return (index * sizeof(Slot)) + sizeof(PageHeader) < this->header->slot_end_offset;
 }
 void Page::insertRow(unsigned char* rowPtr, unsigned long size) {
 
@@ -59,22 +59,57 @@ void Page::insertRow(unsigned char* rowPtr, unsigned long size) {
 }
 
 void Page::updateRow(unsigned char* rowPtr, unsigned long size, unsigned int index) {
-	if (this->isValidIndex(index)) {
+	if (!this->isValidIndex(index)) {
 		throw std::runtime_error("Out of Range index");
 	}
 	if (this->slots[index].size < size)
 		throw std::runtime_error("Slot size is small for the new row");
 
 	memcpy(this->pagePtr + this->getSlotOffset(this->slots[index]), rowPtr, size);
-	this->setSlotOffsetAndFlag(this->slots[index], this->header->data_free_start_offset - size,
-	                           true);
+	this->setSlotOffsetAndFlag(this->slots[index], getSlotOffset(slots[index]), true);
 	this->slots[index].size = size;
 }
 
 void Page::deleteRow(unsigned int index) {
 
-	if (this->isValidIndex(index)) {
+	if (!this->isValidIndex(index)) {
 		throw std::runtime_error("Out of Range index");
 	}
 	this->setSlotFlag(this->slots[index], false);
+}
+
+Page::Iterator Page::begin() {
+	auto it          = Page::Iterator(this);
+	it.current_index = 0;
+	it.row_ptr       = this->pagePtr + this->getSlotOffset(this->slots[0]);
+	it.row_size      = this->slots[0].size;
+	return it;
+}
+Page::Iterator Page::end() {
+	auto it          = Page::Iterator(this);
+	it.current_index = (this->header->slot_end_offset - sizeof(PageHeader)) / sizeof(Slot);
+	return it;
+}
+
+Page::Iterator::Iterator(Page* iparent) {
+	this->parent        = iparent;
+	this->current_index = 0;
+	this->row_ptr       = nullptr;
+	this->row_size      = 0;
+};
+
+Page::Iterator Page::Iterator::operator*() {
+	return *this;
+}
+
+void Page::Iterator::operator++() {
+	this->current_index++;
+	if (this->parent->isValidIndex(this->current_index)) {
+		this->row_ptr  = (parent->pagePtr + parent->getSlotOffset(parent->slots[current_index]));
+		this->row_size = parent->slots[current_index].size;
+	}
+}
+
+bool Page::Iterator::operator!=(const Iterator& other) const {
+	return this->current_index != other.current_index;
 }
