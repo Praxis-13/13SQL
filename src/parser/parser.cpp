@@ -1,6 +1,5 @@
 #include "parser.h"
-
-#include "tokenizer.h"
+/* tokenizer.h and sql_keywords.h are pulled in transitively via parser.h → ast.h */
 
 /* Token-based command parser (file scope so parse_statement can call parse_tokens). */
 
@@ -51,9 +50,9 @@ static ParsedCommand parse_tokens(const std::vector<Token>& tokens, std::size_t&
 
 	const std::string& kw = tokens[pos].value;
 
-	if (kw == "CREATE") {
-		expect_keyword(tokens, pos, line, "CREATE");
-		expect_keyword(tokens, pos, line, "TABLE");
+	if (kw == SQL::Keywords::CREATE) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::CREATE);
+		expect_keyword(tokens, pos, line, SQL::Keywords::TABLE);
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
 		ParsedCommand cmd = {};
@@ -62,11 +61,11 @@ static ParsedCommand parse_tokens(const std::vector<Token>& tokens, std::size_t&
 		return cmd;
 	}
 
-	if (kw == "INSERT") {
-		expect_keyword(tokens, pos, line, "INSERT");
-		expect_keyword(tokens, pos, line, "INTO");
+	if (kw == SQL::Keywords::INSERT) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::INSERT);
+		expect_keyword(tokens, pos, line, SQL::Keywords::INTO);
 		std::string table = expect_identifier(tokens, pos, line);
-		expect_keyword(tokens, pos, line, "VALUES");
+		expect_keyword(tokens, pos, line, SQL::Keywords::VALUES);
 		expect_symbol(tokens, pos, line, '(');
 		std::vector<std::string> values;
 		values.push_back(expect_literal(tokens, pos, line));
@@ -84,10 +83,10 @@ static ParsedCommand parse_tokens(const std::vector<Token>& tokens, std::size_t&
 		return cmd;
 	}
 
-	if (kw == "SELECT") {
-		expect_keyword(tokens, pos, line, "SELECT");
+	if (kw == SQL::Keywords::SELECT) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::SELECT);
 		expect_symbol(tokens, pos, line, '*');
-		expect_keyword(tokens, pos, line, "FROM");
+		expect_keyword(tokens, pos, line, SQL::Keywords::FROM);
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
 		ParsedCommand cmd = {};
@@ -110,19 +109,19 @@ static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t
 
 	const std::string& kw = tokens[pos].value;
 
-	if (kw == "CREATE") {
-		expect_keyword(tokens, pos, line, "CREATE");
-		expect_keyword(tokens, pos, line, "TABLE");
+	if (kw == SQL::Keywords::CREATE) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::CREATE);
+		expect_keyword(tokens, pos, line, SQL::Keywords::TABLE);
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
 		return SqlCommand{SQL_CREATE_TABLE, CreateTableCmd{table}, {}};
 	}
 
-	if (kw == "INSERT") {
-		expect_keyword(tokens, pos, line, "INSERT");
-		expect_keyword(tokens, pos, line, "INTO");
+	if (kw == SQL::Keywords::INSERT) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::INSERT);
+		expect_keyword(tokens, pos, line, SQL::Keywords::INTO);
 		std::string table = expect_identifier(tokens, pos, line);
-		expect_keyword(tokens, pos, line, "VALUES");
+		expect_keyword(tokens, pos, line, SQL::Keywords::VALUES);
 		expect_symbol(tokens, pos, line, '(');
 
 		std::vector<SqlLiteral> values;
@@ -151,10 +150,10 @@ static SqlCommand parse_tokens_cmd(const std::vector<Token>& tokens, std::size_t
 		return SqlCommand{SQL_INSERT, InsertCmd{table, std::move(values)}, {}};
 	}
 
-	if (kw == "SELECT") {
-		expect_keyword(tokens, pos, line, "SELECT");
+	if (kw == SQL::Keywords::SELECT) {
+		expect_keyword(tokens, pos, line, SQL::Keywords::SELECT);
 		expect_symbol(tokens, pos, line, '*');
-		expect_keyword(tokens, pos, line, "FROM");
+		expect_keyword(tokens, pos, line, SQL::Keywords::FROM);
 		std::string table = expect_identifier(tokens, pos, line);
 		expect_symbol(tokens, pos, line, ';');
 		return SqlCommand{SQL_SELECT, SelectCmd{table, true}, {}};

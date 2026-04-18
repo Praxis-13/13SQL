@@ -1,21 +1,22 @@
 /*
- * Main header for 13SQL: include this to get the public API used across the project.
- * Pulls in grammar, syntax, and parser; add storage/executor/wal headers here as they appear.
+ * 13sql.h — Top-level public API for 13SQL.
+ *
+ * Include this single header to access everything the project exposes:
+ *   sql_keywords.h  — SQL keyword strings + tokenizer set (SQL::Keywords namespace)
+ *   sql_defs.h      — Statement kinds, operators, join types, conflict actions
+ *   ast.h           — AST-lite command structs (SqlCommand, InsertCmd, …)
+ *   parser.h        — Parsing pipeline (SqlError, parse_commands, …)
+ *
+ * Internal layers (tokenizer, split_statements) are not re-exported here;
+ * include their headers directly when needed inside the parser subsystem.
  */
 
 #ifndef THIRTEEN_SQL_H
 #define THIRTEEN_SQL_H
 
-/* Grammar: statement kinds (MVP vs future). */
-#include "parser/sql_grammar.h"
-
-/* Syntax: expression/operator enums; depends on sql_grammar.h. */
-#include "parser/sql_syntax.h"
-
-/* AST: command representation (data contract between parser and executor). */
+#include "parser/sql_keywords.h"
+#include "parser/sql_defs.h"
 #include "parser/ast.h"
-
-/* Parser: stream/file/stdin parsing into a list of MVP statement strings. */
 #include "parser/parser.h"
 
 #endif /* THIRTEEN_SQL_H */
