@@ -6,6 +6,9 @@
 #define PAGE_SIZE 0x1000
 #define OFFSET_MASK 0x7FFF
 #define FLAG_MASK 0x8000
+using uint16_t = unsigned short;
+using uint32_t = unsigned int;
+using uint64_t = unsigned long;
 /*
 ---------PAGE--------------
         HEADER
