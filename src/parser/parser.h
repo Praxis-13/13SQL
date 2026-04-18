@@ -7,6 +7,7 @@
 #ifndef SIMPLE_PARSER_H
 #define SIMPLE_PARSER_H
 
+#include <cstdlib>
 #include <cctype>
 #include <fstream>
 #include <iostream>

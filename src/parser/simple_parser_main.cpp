@@ -16,7 +16,7 @@ static const char* sql_error_type_string(SqlErrorType type) {
 	}
 }
 
-int main(int argc, char** argv) {
+int mai(int argc, char** argv) {
 	/*
 	 * Entry point for testing simple SQL parsing.
 	 * Input: optional file path as argv[1], otherwise reads from stdin.

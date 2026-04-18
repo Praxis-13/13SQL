@@ -55,17 +55,58 @@ static void print_command(const SqlCommand& cmd) {
 	}
 }
 
+
+int command_loop(void)
+{
+	std::cout<< "13DB: Release 0.0.1 - Development" << std::endl;
+    std::cout<<"MVP Database\n" << std::endl;
+	std::cout<< "Type \"exit;\" to quit\n" << std::endl;
+	std::vector<SqlCommand> commands;
+    while (1)
+    {
+		std::cout<< "13SQL > ";
+        std::string line;
+        if (!std::getline(std::cin, line)) break;
+        
+        // Simple exit check
+        std::string trimmed = line;
+        std::size_t start = 0;
+        while (start < trimmed.size() && std::isspace(static_cast<unsigned char>(trimmed[start])))
+            ++start;
+        if (start < trimmed.size()) {
+            std::string cmd_start = trimmed.substr(start, 4);
+            if (cmd_start == "exit" || cmd_start == "EXIT")
+                break;
+        }
+
+		try{
+            std::istringstream iss(line);
+			commands = parse_commands(iss);
+			for (const auto& cmd : commands)
+				print_command(cmd);
+		} catch (const SqlError& ex) {
+			std::cerr << sql_error_type_string(ex.type) << " error";
+			if (ex.line > 0)
+				std::cerr << " (line " << ex.line << ")";
+
+			std::cerr << ": " << ex.what() << '\n';
+		}
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
 	try {
 		std::vector<SqlCommand> commands;
 
-		if (argc > 1)
-			commands = parse_commands_file(argv[1]);
-		else
-			commands = parse_commands_stdin();
 
-		for (const auto& cmd : commands)
-			print_command(cmd);
+		if (argc > 1){
+			commands = parse_commands_file(argv[1]);
+			for (const auto& cmd : commands)
+				print_command(cmd);
+		}else{
+			command_loop();
+		}
 
 		return 0;
 	} catch (const SqlError& ex) {
@@ -73,10 +114,14 @@ int main(int argc, char** argv) {
 		if (ex.line > 0)
 			std::cerr << " (line " << ex.line << ")";
 
-		std::cerr << ": " << ex.what() << '\n';
+		std::cerr << ": " << ex.what() << std::endl;
 		return 1;
 	} catch (const std::exception& ex) {
-		std::cerr << "13sql error: " << ex.what() << '\n';
+		std::cerr << "13sql error: " << ex.what() << std::endl;
 		return 1;
 	}
 }
+
+
+
+
