@@ -1,5 +1,5 @@
-CXX         := clang++
-CC          := clang
+CXX         := g++
+CC          := gcc
 SRC_DIR     := src
 BUILD_DIR   := build
 BIN_DIR     := bin
@@ -99,14 +99,40 @@ tidy:
 
 help:
 	@echo "Targets:"
-	@echo "  make            Build release (default)"
-	@echo "  make debug      Build with ASan + UBSan sanitizers"
-	@echo "  make run        Build release and execute (ARGS=file.sql)"
-	@echo "  make clean      Remove all generated files"
-	@echo "  make format     Run clang-format on all source files"
-	@echo "  make tidy       Run clang-tidy static analysis"
-	@echo "  make install    Install binary and headers (PREFIX=$(PREFIX)) and don't forget sudo"
-	@echo "  make uninstall  Remove installed files"
-	@echo "  make help       Show this message"
+	@echo "  make                    Build release (default)"
+	@echo "  make debug              Build with ASan + UBSan sanitizers"
+	@echo "  make run                Build release and execute (ARGS=file.sql)"
+	@echo "  make test               Build release and run all tests"
+	@echo "  make test_beffer_pool   Build and run BuuferPool test"
+	@echo "  make clean              Remove all generated files"
+	@echo "  make format             Run clang-format on all source files"
+	@echo "  make tidy               Run clang-tidy static analysis"
+	@echo "  make install            Install binary and headers (PREFIX=$(PREFIX)) and don't forget sudo\n"
+
+	@echo "  make uninstall          Remove installed files"
+	@echo "  make help               Show this message"
 
 .PHONY: all debug run clean install uninstall format tidy help
+
+# ==============================
+# Test section
+# ==============================
+
+
+TEST_DIR := tests
+
+TEST_BUFFER_POOL_SRC := $(TEST_DIR)/test_buffer_pool.cpp
+TEST_BUFFER_POOL_BIN := $(BIN_DIR)/test_buffer_pool
+
+test-buffer-pool: $(TEST_BUFFER_POOL_BIN)
+	@./$(TEST_BUFFER_POOL_BIN)
+
+$(TEST_BUFFER_POOL_BIN): $(TEST_BUFFER_POOL_SRC) $(SRC_DIR)/storage_engine/buffer_pool.cpp
+	@mkdir -p $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) $(DEBUG_LDFLAGS) $(INCLUDES) \
+		$(TEST_BUFFER_POOL_SRC) $(SRC_DIR)/storage_engine/buffer_pool.cpp \
+		-o $(TEST_BUFFER_POOL_BIN)
+
+test: test-buffer-pool
+
+.PHONY: all debug run clean install uninstall format tidy help test test-buffer-pool
