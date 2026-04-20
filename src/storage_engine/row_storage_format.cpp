@@ -1,4 +1,4 @@
-#include "row_storage_forma.h"
+#include "row_storage_format.h"
 
 #include <stdexcept>
 #include <strings.h>
@@ -62,9 +62,9 @@ void Page::updateRow(unsigned char* rowPtr, unsigned long size, unsigned int ind
 	if (!this->isValidIndex(index)) {
 		throw std::runtime_error("Out of Range index");
 	}
-	if (this->slots[index].size < size)
+	if (this->slots[index].size < size) {
 		throw std::runtime_error("Slot size is small for the new row");
-
+	}
 	memcpy(this->pagePtr + this->getSlotOffset(this->slots[index]), rowPtr, size);
 	this->setSlotOffsetAndFlag(this->slots[index], getSlotOffset(slots[index]), true);
 	this->slots[index].size = size;
