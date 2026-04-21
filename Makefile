@@ -1,15 +1,16 @@
-CXX         := clang++
+CXX         := g++
 CC          := clang
 SRC_DIR     := src
-BUILD_DIR   := build
-BIN_DIR     := bin
-INCLUDE_DIR := include
+BUILD_DIR   := src/build
+BIN_DIR     := src/bin
+INCLUDE_DIR := src/include
+INCLUDES 	:= -I$(INCLUDE_DIR) -I$(SRC_DIR)
 TARGET      := 13sql
 
 PREFIX      ?= /usr/local
 BIN_INSTALL := $(PREFIX)/bin
 INC_INSTALL := $(PREFIX)/include
-INSTALL_HEADERS      := $(INCLUDE_DIR)/13sql.h
+INSTALL_HEADERS      := $(INCLUDE_DIR)/13sql.hpp
 INSTALL_PARSER_HEADERS := $(SRC_DIR)/parser/sql_grammar.h $(SRC_DIR)/parser/sql_syntax.h $(SRC_DIR)/parser/parser.h $(SRC_DIR)/parser/tokenizer.h
 
 CXXFLAGS  := -Wall -Wextra -Werror -pedantic -std=c++17
@@ -83,7 +84,7 @@ install: all
 
 uninstall:
 	rm -f $(BIN_INSTALL)/$(TARGET)
-	rm -f $(INC_INSTALL)/13sql.h
+	rm -f $(INC_INSTALL)/13sql.hpp
 	rm -f $(INC_INSTALL)/parser/sql_grammar.h $(INC_INSTALL)/parser/sql_syntax.h $(INC_INSTALL)/parser/parser.h $(INC_INSTALL)/parser/tokenizer.h
 	@echo "Uninstalled $(TARGET) and headers from $(PREFIX)"
 
