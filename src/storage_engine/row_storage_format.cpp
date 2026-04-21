@@ -77,6 +77,15 @@ void Page::deleteRow(unsigned int index) {
 	}
 	this->setSlotFlag(this->slots[index], false);
 }
+Row Page::readRow(unsigned int index) {
+	if (!this->isValidIndex(index)) {
+		throw std::runtime_error("Out of Range index");
+	}
+	Row row;
+	row.row_ptr  = this->slots[index].offsetAndFlag + this->pagePtr;
+	row.row_size = this->slots[index].size;
+	return row;
+}
 
 Page::Iterator Page::begin() {
 	auto it          = Page::Iterator(this);
