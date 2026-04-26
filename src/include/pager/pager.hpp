@@ -2,6 +2,10 @@
 #define PAGER_HPP
 
 #include "../all.hpp"
+<<<<<<< HEAD
+=======
+#include "../13sql.hpp"
+>>>>>>> ebc9161 (ive fixed the structure of the project && add the pager source code)
 
 class Pager
 {

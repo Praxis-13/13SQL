@@ -4,7 +4,7 @@
  * Prints one line per parsed command (no execution). Returns non-zero on parse or I/O errors.
  */
 
-#include "13sql.h"
+#include "13sql.hpp"
 
 #include <exception>
 #include <iostream>

@@ -8,6 +8,7 @@
 
 #include "all.hpp"
 
+<<<<<<< HEAD
 /* Grammar: statement kinds (MVP vs future). */
 #include "../parser/sql_grammar.h"
 
@@ -19,4 +20,15 @@
 
 #include "pager/pager.hpp"
 
+=======
+#include "../parser/sql_keywords.h"
+#include "../parser/sql_defs.h"
+#include "../parser/ast_node.h"
+#include "../parser/ast.h"
+#include "../parser/ast_parser.h"
+#include "../parser/parser.h"
+#include "pager/pager.hpp"
+
+
+>>>>>>> ebc9161 (ive fixed the structure of the project && add the pager source code)
 #endif /* THIRTEEN_SQL_H */
