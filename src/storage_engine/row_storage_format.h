@@ -1,5 +1,7 @@
 #ifndef ROW_STORAGE_FORMAT_H
 #define ROW_STORAGE_FORMAT_H
+
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <iterator>

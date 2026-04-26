@@ -1,16 +1,13 @@
 /*
  * Tokenizer implementation: one-pass scan producing keywords, identifiers, literals, symbols.
+ * Keyword classification is driven by SQL::Keywords::ALL from sql_keywords.h.
  */
 
 #include "tokenizer.h"
 
 #include <cctype>
-#include <unordered_set>
 
 namespace {
-
-static const std::unordered_set<std::string> KEYWORDS = {"CREATE", "TABLE",  "INSERT", "INTO",
-                                                         "VALUES", "SELECT", "FROM"};
 
 static std::string to_upper(const std::string& s) {
 	std::string out;
@@ -35,6 +32,7 @@ std::vector<Token> tokenize(const std::string& input) {
 
 		const char c = input[i];
 
+		/* --- Word: keyword or identifier --- */
 		if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
 			std::size_t start = i;
 			while (i < input.size() &&
@@ -42,13 +40,14 @@ std::vector<Token> tokenize(const std::string& input) {
 				++i;
 			std::string raw = input.substr(start, i - start);
 			std::string up  = to_upper(raw);
-			if (KEYWORDS.count(up))
+			if (SQL::Keywords::KEYWORD_SET.count(up))
 				tokens.push_back({TOKEN_KEYWORD, up});
 			else
 				tokens.push_back({TOKEN_IDENTIFIER, raw});
 			continue;
 		}
 
+		/* --- Integer literal --- */
 		if (std::isdigit(static_cast<unsigned char>(c))) {
 			std::size_t start = i;
 			while (i < input.size() && std::isdigit(static_cast<unsigned char>(input[i])))
@@ -57,6 +56,7 @@ std::vector<Token> tokenize(const std::string& input) {
 			continue;
 		}
 
+		/* --- String literal (single-quoted) --- */
 		if (c == '\'') {
 			++i;
 			std::string value;
@@ -64,8 +64,9 @@ std::vector<Token> tokenize(const std::string& input) {
 				if (input[i] == '\\' && i + 1 < input.size()) {
 					++i;
 					value.push_back(input[i]);
-				} else
+				} else {
 					value.push_back(input[i]);
+				}
 				++i;
 			}
 			if (i >= input.size())
@@ -75,7 +76,10 @@ std::vector<Token> tokenize(const std::string& input) {
 			continue;
 		}
 
-		if (c == '(' || c == ')' || c == ',' || c == ';' || c == '*') {
+		/* --- Symbols / punctuation --- */
+		if (c == '(' || c == ')' || c == ',' || c == ';' || c == '*' ||
+		    c == '=' || c == '<' || c == '>' || c == '!' || c == '+' ||
+		    c == '-' || c == '/' || c == '%' || c == '.' || c == '_') {
 			tokens.push_back({TOKEN_SYMBOL, std::string(1, c)});
 			++i;
 			continue;
