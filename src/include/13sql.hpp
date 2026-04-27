@@ -15,7 +15,9 @@
 #include "../parser/ast_parser.h"
 #include "../parser/parser.h"
 #include "storage/pager/pager.hpp"
+#include "executor/executor.hpp"
 
 using namespace pager;
+using namespace executar;
 
 #endif /* THIRTEEN_SQL_H */
