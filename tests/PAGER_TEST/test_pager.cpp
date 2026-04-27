@@ -1,4 +1,4 @@
-#include "../../src/include/13sql.hpp"
+#include "13sql.hpp"
 
 int main()
 {
