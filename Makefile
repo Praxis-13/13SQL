@@ -1,5 +1,5 @@
 CXX         := g++
-CC          := g++
+CC          := gcc
 SRC_DIR     := src
 BUILD_DIR   := src/build
 BIN_DIR     := src/bin

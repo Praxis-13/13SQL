@@ -6,17 +6,17 @@
 #ifndef THIRTEEN_SQL_H
 #define THIRTEEN_SQL_H
 
-#include "all.hpp"
-
 #include "../parser/sql_keywords.h"
 #include "../parser/sql_defs.h"
 #include "../parser/ast_node.h"
 #include "../parser/ast.h"
 #include "../parser/ast_parser.h"
 #include "../parser/parser.h"
-#include "storage/pager/pager.hpp"
-#include "executor/executor.hpp"
 
+#include "executor/executor.hpp"
+#include "storage/pager/pager.hpp"
+
+using namespace std;
 using namespace pager;
 using namespace executar;
 

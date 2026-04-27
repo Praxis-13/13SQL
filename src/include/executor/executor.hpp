@@ -42,7 +42,7 @@
 #ifndef EXECUTOR_H
 #define EXECUTOR_H
 
-#include "../all.hpp"
+using namespace std;
 
 namespace executar {
     size_t  QueryExec();
