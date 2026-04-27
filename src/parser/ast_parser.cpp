@@ -1,0 +1,450 @@
+/*
+ * ast_parser.cpp — Token-stream to AST conversion.
+ *
+ * MVP supports: CREATE TABLE, SELECT * FROM, INSERT INTO … VALUES.
+ * Future stubs (UPDATE, DELETE, DROP, EXPLAIN) remain empty.
+ *
+ * Structure:
+ *   TokenCursor           — thin wrapper over token list + position
+ *   build_ast()           — public entry point; dispatches on first keyword
+ *   parse_literal()       — int / string literal → AstLiteral
+ *   parse_select_stmt()   — SELECT * FROM name ;
+ *   parse_insert_stmt()   — INSERT INTO name VALUES ( … ) ;
+ *   parse_create_table()  — CREATE TABLE name ;
+ *   parse_update_stmt()   — stub (future)
+ *   parse_delete_stmt()   — stub (future)
+ *   parse_drop_table()    — stub (future)
+ *   parse_explain_stmt()  — stub (future)
+ */
+
+#include "ast_parser.h"
+#include "sql_keywords.h"
+#include "parser.h"
+
+#include <iostream>
+#include <string>
+#include <vector>
+#include <stdexcept>
+
+/* ===========================================================================
+ * TokenCursor — thin, non-owning view over the token list.
+ * =========================================================================== */
+struct TokenCursor {
+	const std::vector<Token>& tokens;
+	std::size_t               pos;
+	int                       line;
+
+	TokenCursor(const std::vector<Token>& toks, int ln)
+	    : tokens(toks), pos(0), line(ln) {}
+
+	bool at_end() const { return pos >= tokens.size(); }
+
+	const Token& peek() const {
+		if (at_end())
+			throw SqlError(SQL_ERROR_SYNTAX, line, "Unexpected end of input.");
+		return tokens[pos];
+	}
+
+	TokenType peek_type() const {
+		return at_end() ? TOKEN_SYMBOL : tokens[pos].type;
+	}
+
+	const std::string& peek_value() const {
+		static const std::string empty;
+		return at_end() ? empty : tokens[pos].value;
+	}
+
+	bool is_keyword(const char* kw) const {
+		return !at_end() && tokens[pos].type == TOKEN_KEYWORD &&
+		       tokens[pos].value == kw;
+	}
+
+	bool is_symbol(char sym) const {
+		return !at_end() && tokens[pos].type == TOKEN_SYMBOL &&
+		       tokens[pos].value.size() == 1 && tokens[pos].value[0] == sym;
+	}
+
+	bool is_literal() const {
+		if (at_end()) return false;
+		return tokens[pos].type == TOKEN_LITERAL_INT ||
+		       tokens[pos].type == TOKEN_LITERAL_STRING;
+	}
+
+	Token consume() {
+		Token t = peek();
+		++pos;
+		return t;
+	}
+
+	void expect_keyword(const char* kw) {
+		if (!is_keyword(kw))
+			throw SqlError(SQL_ERROR_SYNTAX, line,
+			               std::string("Expected keyword '") + kw + "'.");
+		++pos;
+	}
+
+	void expect_symbol(char sym) {
+		if (!is_symbol(sym))
+			throw SqlError(SQL_ERROR_SYNTAX, line,
+			               std::string("Expected '") + sym + "'.");
+		++pos;
+	}
+
+	std::string expect_identifier() {
+		if (at_end() || tokens[pos].type != TOKEN_IDENTIFIER)
+			throw SqlError(SQL_ERROR_SYNTAX, line, "Expected an identifier.");
+		return tokens[pos++].value;
+	}
+
+	bool try_keyword(const char* kw) {
+		if (is_keyword(kw)) { ++pos; return true; }
+		return false;
+	}
+
+	bool try_symbol(char sym) {
+		if (is_symbol(sym)) { ++pos; return true; }
+		return false;
+	}
+
+	void expect_end() {
+		if (!at_end())
+			throw SqlError(SQL_ERROR_SYNTAX, line,
+			               "Unexpected tokens after statement end.");
+	}
+};
+
+/* ===========================================================================
+ * Forward declarations
+ * =========================================================================== */
+static AstNodePtr parse_literal(TokenCursor& cur);
+static AstNodePtr parse_select_stmt(TokenCursor& cur);
+static AstNodePtr parse_insert_stmt(TokenCursor& cur);
+static AstNodePtr parse_create_table(TokenCursor& cur);
+static AstNodePtr parse_update_stmt(TokenCursor& cur);
+static AstNodePtr parse_delete_stmt(TokenCursor& cur);
+static AstNodePtr parse_drop_table(TokenCursor& cur);
+static AstNodePtr parse_explain_stmt(TokenCursor& cur);
+
+/* ===========================================================================
+ * build_ast — public entry point.
+ * =========================================================================== */
+AstNodePtr build_ast(const std::vector<Token>& tokens, int line) {
+	if (tokens.empty())
+		return nullptr;
+
+	TokenCursor cur(tokens, line);
+
+	if (cur.peek_type() != TOKEN_KEYWORD)
+		throw SqlError(SQL_ERROR_SYNTAX, line,
+		               "Statement must begin with a SQL keyword.");
+
+	const std::string& kw = cur.peek_value();
+
+	if (kw == SQL::Keywords::SELECT)  return parse_select_stmt(cur);
+	if (kw == SQL::Keywords::INSERT)  return parse_insert_stmt(cur);
+	if (kw == SQL::Keywords::CREATE)  return parse_create_table(cur);
+	if (kw == SQL::Keywords::UPDATE)  return parse_update_stmt(cur);
+	if (kw == SQL::Keywords::DELETE_) return parse_delete_stmt(cur);
+	if (kw == SQL::Keywords::DROP)    return parse_drop_table(cur);
+	if (kw == SQL::Keywords::EXPLAIN) return parse_explain_stmt(cur);
+
+	throw SqlError(SQL_ERROR_UNSUPPORTED, line,
+	               "Unsupported statement type: '" + kw + "'.");
+}
+
+/* ===========================================================================
+ * Leaf helpers
+ * =========================================================================== */
+
+/* Consumes the current token as a literal (int or string). */
+static AstNodePtr parse_literal(TokenCursor& cur) {
+	if (cur.at_end() || !cur.is_literal())
+		throw SqlError(SQL_ERROR_SYNTAX, cur.line, "Expected a literal value.");
+
+	const Token& tok = cur.peek();
+	AstLiteral::Tag tag = (tok.type == TOKEN_LITERAL_INT)
+	                          ? AstLiteral::Tag::INTEGER
+	                          : AstLiteral::Tag::STRING;
+	std::string val = tok.value;
+	cur.consume();
+	return std::make_unique<AstLiteral>(tag, std::move(val), cur.line);
+}
+
+/* ===========================================================================
+ * MVP statement parsers
+ * =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+ * SELECT * FROM name ;
+ *
+ * MVP: only SELECT * (no column list, no WHERE, no JOIN, no ORDER BY).
+ * -------------------------------------------------------------------------*/
+static AstNodePtr parse_select_stmt(TokenCursor& cur) {
+	int line = cur.line;
+	auto node = std::make_unique<AstSelectStmt>(line);
+
+	/* SELECT */
+	cur.expect_keyword(SQL::Keywords::SELECT);
+
+	/* * — the only projection form supported in the MVP */
+	if (cur.is_symbol('*')) {
+		cur.consume();
+		node->select_all = true;
+		node->columns.push_back(
+		    std::make_unique<AstSelectCol>(std::make_unique<AstStar>(line), "", line));
+	} else {
+		throw SqlError(SQL_ERROR_UNSUPPORTED, line,
+		               "MVP only supports SELECT * (column lists not yet implemented).");
+	}
+
+	/* FROM table_name */
+	cur.expect_keyword(SQL::Keywords::FROM);
+	std::string table = cur.expect_identifier();
+	node->from = std::make_unique<AstTableRef>(table, "", line);
+
+	/* ; */
+	cur.expect_symbol(';');
+	cur.expect_end();
+
+	return node;
+}
+
+/* ---------------------------------------------------------------------------
+ * INSERT INTO name VALUES ( literal [, literal …] ) ;
+ *
+ * MVP: no explicit column list; values must be integer or string literals.
+ * -------------------------------------------------------------------------*/
+static AstNodePtr parse_insert_stmt(TokenCursor& cur) {
+	int line = cur.line;
+	auto node = std::make_unique<AstInsertStmt>(line);
+
+	/* INSERT INTO name */
+	cur.expect_keyword(SQL::Keywords::INSERT);
+	cur.expect_keyword(SQL::Keywords::INTO);
+	node->table_name = cur.expect_identifier();
+
+	/* VALUES ( literal , … ) */
+	cur.expect_keyword(SQL::Keywords::VALUES);
+	cur.expect_symbol('(');
+
+	node->values.push_back(parse_literal(cur));
+	while (cur.try_symbol(','))
+		node->values.push_back(parse_literal(cur));
+
+	cur.expect_symbol(')');
+	cur.expect_symbol(';');
+	cur.expect_end();
+
+	return node;
+}
+
+/* ---------------------------------------------------------------------------
+ * CREATE TABLE name ;
+ *
+ * MVP: no column definitions — table is created as a name-only shell.
+ * -------------------------------------------------------------------------*/
+static AstNodePtr parse_create_table(TokenCursor& cur) {
+	int line = cur.line;
+	auto node = std::make_unique<AstCreateTableStmt>(line);
+
+	/* CREATE TABLE name */
+	cur.expect_keyword(SQL::Keywords::CREATE);
+	cur.expect_keyword(SQL::Keywords::TABLE);
+	node->table_name = cur.expect_identifier();
+
+	/* ; */
+	cur.expect_symbol(';');
+	cur.expect_end();
+
+	return node;
+}
+
+/* ===========================================================================
+ * Future statement stubs (not implemented for MVP)
+ * =========================================================================== */
+
+static AstNodePtr parse_update_stmt(TokenCursor& cur) {
+	throw SqlError(SQL_ERROR_UNSUPPORTED, cur.line, "UPDATE is not yet implemented.");
+}
+
+static AstNodePtr parse_delete_stmt(TokenCursor& cur) {
+	throw SqlError(SQL_ERROR_UNSUPPORTED, cur.line, "DELETE is not yet implemented.");
+}
+
+static AstNodePtr parse_drop_table(TokenCursor& cur) {
+	throw SqlError(SQL_ERROR_UNSUPPORTED, cur.line, "DROP TABLE is not yet implemented.");
+}
+
+static AstNodePtr parse_explain_stmt(TokenCursor& cur) {
+	throw SqlError(SQL_ERROR_UNSUPPORTED, cur.line, "EXPLAIN is not yet implemented.");
+}
+
+/* ===========================================================================
+ * print_ast — recursive pretty-printer for the AST.
+ *
+ * Uses a `path` vector of booleans that records, for each ancestor level,
+ * whether that ancestor still has more siblings below (true = open branch,
+ * false = last child). This drives the correct ├─ / └─ / │ rendering.
+ *
+ * Example output:
+ *   SelectStmt  (line 3)
+ *   ├─ distinct: false
+ *   ├─ columns:
+ *   │  └─ SelectCol
+ *   │     └─ Star  (*)
+ *   └─ from:
+ *      └─ TableRef  "Test"
+ * =========================================================================== */
+
+/*
+ * Build the indentation prefix for a node at a given depth.
+ *   path[i] == true  → level i still has siblings below → draw │
+ *   path[i] == false → level i is the last child         → draw space
+ * The last entry in `path` is for this node itself.
+ */
+static std::string make_prefix(const std::vector<bool>& path) {
+	std::string s;
+	/* For every level except the last, draw a vertical bar or blank. */
+	for (std::size_t i = 0; i + 1 < path.size(); ++i)
+		s += path[i] ? "\xE2\x94\x82  " : "   "; /* │   or    */
+	/* For this node itself, draw the branch connector. */
+	if (!path.empty())
+		s += path.back() ? "\xE2\x94\x9C\xE2\x94\x80 " : "\xE2\x94\x94\xE2\x94\x80 "; /* ├─  or  └─ */
+	return s;
+}
+
+/* Forward declaration. */
+static void print_node(const AstNode* node, std::vector<bool> path);
+
+/* Print a leaf attribute line (no further children). */
+static void print_attr(const std::string& label, std::vector<bool> path) {
+	std::cout << make_prefix(path) << label << "\n";
+}
+
+/* Iterate a list of child AstNodePtr and recurse with updated path. */
+static void print_children(const AstNodeList& list, std::vector<bool> path) {
+	for (std::size_t i = 0; i < list.size(); ++i) {
+		path.push_back(i + 1 < list.size()); /* true = more siblings remain */
+		print_node(list[i].get(), path);
+		path.pop_back();
+	}
+}
+
+static void print_node(const AstNode* node, std::vector<bool> path) {
+	if (!node) {
+		print_attr("<null>", path);
+		return;
+	}
+
+	/* Helper: emit one attribute as a child of the current node.
+	 * `more` = true when there are sibling attributes/children after this one. */
+	auto attr = [&](bool more, const std::string& text) {
+		path.push_back(more);
+		print_attr(text, path);
+		path.pop_back();
+	};
+
+	switch (node->kind) {
+
+	/* ---- Statements ---- */
+
+	case AstNodeKind::STMT_CREATE_TABLE: {
+		const auto& n = ast_cast<AstCreateTableStmt>(*node);
+		std::cout << make_prefix(path)
+		          << "CreateTableStmt  (line " << n.line << ")\n";
+		attr(false, "table: \"" + n.table_name + "\"");
+		break;
+	}
+
+	case AstNodeKind::STMT_INSERT: {
+		const auto& n = ast_cast<AstInsertStmt>(*node);
+		std::cout << make_prefix(path)
+		          << "InsertStmt  (line " << n.line << ")\n";
+		attr(true, "table: \"" + n.table_name + "\"");
+		/* "values:" label then children */
+		path.push_back(false);
+		print_attr("values:", path);
+		print_children(n.values, path);
+		path.pop_back();
+		break;
+	}
+
+	case AstNodeKind::STMT_SELECT: {
+		const auto& n = ast_cast<AstSelectStmt>(*node);
+		std::cout << make_prefix(path)
+		          << "SelectStmt  (line " << n.line << ")\n";
+		bool has_from = static_cast<bool>(n.from);
+		attr(true,     "distinct: " + std::string(n.distinct ? "true" : "false"));
+		/* "columns:" label then children */
+		path.push_back(has_from);
+		print_attr("columns:", path);
+		print_children(n.columns, path);
+		path.pop_back();
+		/* "from:" label then child */
+		if (has_from) {
+			path.push_back(false);
+			print_attr("from:", path);
+			path.push_back(false);
+			print_node(n.from.get(), path);
+			path.pop_back();
+			path.pop_back();
+		}
+		break;
+	}
+
+	/* ---- Structural nodes ---- */
+
+	case AstNodeKind::NODE_SELECT_COL: {
+		const auto& n = ast_cast<AstSelectCol>(*node);
+		std::string label = "SelectCol";
+		if (!n.alias.empty()) label += "  AS \"" + n.alias + "\"";
+		std::cout << make_prefix(path) << label << "\n";
+		path.push_back(false);
+		print_node(n.expr.get(), path);
+		path.pop_back();
+		break;
+	}
+
+	case AstNodeKind::NODE_TABLE_REF: {
+		const auto& n = ast_cast<AstTableRef>(*node);
+		std::string label = "TableRef  \"" + n.name + "\"";
+		if (!n.alias.empty()) label += "  AS \"" + n.alias + "\"";
+		std::cout << make_prefix(path) << label << "\n";
+		break;
+	}
+
+	/* ---- Expressions ---- */
+
+	case AstNodeKind::EXPR_STAR:
+		std::cout << make_prefix(path) << "Star  (*)\n";
+		break;
+
+	case AstNodeKind::EXPR_LITERAL: {
+		const auto& n = ast_cast<AstLiteral>(*node);
+		std::cout << make_prefix(path) << "Literal  "
+		          << (n.tag == AstLiteral::Tag::INTEGER ? "INT" : "STR")
+		          << "  \"" << n.value << "\"\n";
+		break;
+	}
+
+	case AstNodeKind::EXPR_IDENTIFIER: {
+		const auto& n = ast_cast<AstIdentifier>(*node);
+		std::cout << make_prefix(path) << "Identifier  \"" << n.name << "\"\n";
+		break;
+	}
+
+	default:
+		std::cout << make_prefix(path)
+		          << "<node kind=" << static_cast<int>(node->kind) << ">\n";
+		break;
+	}
+}
+
+void print_ast(const AstNode* node, int indent) {
+	std::vector<bool> path;
+	/* Pre-fill path for the caller-requested indent depth (all false = no open
+	 * siblings above; they are just spacing). */
+	for (int i = 0; i < indent; ++i)
+		path.push_back(false);
+	print_node(node, path);
+}

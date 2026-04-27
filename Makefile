@@ -1,9 +1,5 @@
 CXX         := g++
-<<<<<<< HEAD
-CC          := clang
-=======
 CC          := g++
->>>>>>> ebc9161 (ive fixed the structure of the project && add the pager source code)
 SRC_DIR     := src
 BUILD_DIR   := src/build
 BIN_DIR     := src/bin
