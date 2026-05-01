@@ -1,32 +1,29 @@
 #include "13sql.hpp"
 
-int main()
-{
+int main() {
 	const string db_path = "pager_test.db";
-	string err;
+	string       err;
 
-	// open/create DB file
 	Pager pager(db_path);
 	if (!pager.is_open()) {
 		cerr << "Failed to open pager: " << db_path << "\n";
 		return 1;
 	}
-	
+
 	// allocate one page
 	uint32_t page_id = 0;
 	if (!pager.allocate_page(page_id, &err)) {
 		cerr << "allocate_page failed: " << err << "\n";
 		return 1;
 	}
-	cout << "Allocated page_id=" << page_id
-	          << ", page_count=" << pager.page_count() << "\n";
+	cout << "Allocated page_id=" << page_id << ", page_count=" << pager.page_count() << "\n";
 
 	// write data to page
 	array<uint8_t, Pager::kPageSize> write_buf{};
-	string msg = "Hello from pager page id : 0";
-	auto expected_size = min(msg.size(), write_buf.size());
+	string                           msg           = "Hello from pager page id : 0";
+	auto                             expected_size = min(msg.size(), write_buf.size());
 	auto copy_end = copy_n(msg.data(), expected_size, write_buf.begin());
-	if(expected_size < write_buf.size())
+	if (expected_size < write_buf.size())
 		fill(copy_end, write_buf.end(), 0);
 	if (!pager.write_page(page_id, write_buf.data(), &err)) {
 		cerr << "write_page failed: " << err << "\n";

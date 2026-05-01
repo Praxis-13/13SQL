@@ -1,0 +1,85 @@
+#include "query_planner.h"
+#include <stdexcept>
+#include <iostream>
+
+namespace planner {
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::Plan(const AstNode& ast) {
+    switch (ast.kind) {
+        case AstNodeKind::STMT_SELECT:
+            return PlanSelect(ast_cast<AstSelectStmt>(ast));
+        case AstNodeKind::STMT_INSERT:
+            return PlanInsert(ast_cast<AstInsertStmt>(ast));
+        default:
+            throw std::runtime_error("Unsupported AST node kind for planning.");
+    }
+}
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanSelect(const AstSelectStmt& stmt) {
+    // 1. Catalog Binding
+    if (!stmt.from) {
+        throw std::runtime_error("SELECT without FROM is not supported yet.");
+    }
+    
+    const auto& table_ref = ast_cast<AstTableRef>(*stmt.from);
+    std::string table_name = table_ref.name;
+    const catalog::Schema* table_schema = catalog_->GetTableSchema(table_name);
+    
+    // 2. Schema Resolution & Plan Generation
+    // Base node is a sequential scan
+    auto scan_node = std::make_unique<SeqScanPlanNode>(table_schema, table_name);
+
+    // If it's SELECT *, project all columns
+    std::vector<catalog::ColumnDef> project_columns;
+    if (stmt.select_all) {
+        project_columns = table_schema->GetColumns();
+    } else {
+        // Resolve specific columns
+        for (const auto& col_node : stmt.columns) {
+            const auto& select_col = ast_cast<AstSelectCol>(*col_node);
+            
+            // For now, we assume simple identifier columns:
+            if (select_col.expr->kind == AstNodeKind::EXPR_IDENTIFIER) {
+                const auto& identifier = ast_cast<AstIdentifier>(*select_col.expr);
+                const catalog::ColumnDef& col_def = table_schema->GetColumn(identifier.name);
+                project_columns.push_back(col_def);
+            } else {
+                throw std::runtime_error("Only direct column references are supported in SELECT currently.");
+            }
+        }
+    }
+
+    // Wrap in a project node
+    // Memory note: This dynamic allocation of Schema is temporary. 
+    // In a fully integrated system, the Catalog should own and manage all Schema objects.
+    auto project_schema = new catalog::Schema(project_columns); 
+    auto project_node = std::make_unique<ProjectPlanNode>(project_schema, project_columns);
+    project_node->AddChild(std::move(scan_node));
+
+    return project_node;
+}
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanInsert(const AstInsertStmt& stmt) {
+    // 1. Catalog Binding
+    std::string table_name = stmt.table_name;
+    const catalog::Schema* table_schema = catalog_->GetTableSchema(table_name);
+
+    // 2. Extract Values (Constant Folding placeholder)
+    std::vector<std::vector<std::string>> raw_values;
+    std::vector<std::string> row_vals;
+    
+    for (const auto& val_node : stmt.values) {
+        if (val_node->kind == AstNodeKind::EXPR_LITERAL) {
+            const auto& literal = ast_cast<AstLiteral>(*val_node);
+            row_vals.push_back(literal.value);
+        } else {
+            throw std::runtime_error("Only literal values are supported in INSERT currently.");
+        }
+    }
+    raw_values.push_back(row_vals);
+
+    // Generate Insert node
+    return std::make_unique<InsertPlanNode>(table_schema, table_name, raw_values);
+}
+
+} // namespace planner
