@@ -46,7 +46,6 @@ Page* BufferPool::getPage(int pageId) {
 
 	// fifoOrder.push(pageId);
 	// return (&cache[pageId]);
-
 }
 
 // Mark a page as changed.

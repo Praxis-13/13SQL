@@ -1,11 +1,10 @@
 #pragma once
 
-#include <queue>
-#include <map>
 #include <array>
-
-#include <stdexcept>
 #include <cstddef>
+#include <map>
+#include <queue>
+#include <stdexcept>
 
 constexpr std::size_t PAGE_SIZE = 4096;
 
