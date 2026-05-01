@@ -76,6 +76,7 @@ void serializeRow(Schema& schema, std::vector<ColumnValue>& values, Row& free_ro
 		start += size;
 	}
 }
+
 std::vector<ColumnValue> deserializeRow(Schema& shema, Row& valid_row) {
 	std::vector<ColumnValue> values;
 	uint8_t*                 start      = valid_row.row_ptr;
