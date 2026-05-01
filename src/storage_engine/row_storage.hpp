@@ -88,6 +88,8 @@ struct VarChar {
 
 	char*    str;
 	uint16_t size;
+	VarChar() = default;
+	VarChar(char* str, uint16_t size) : str(str), size(size) {};
 };
 
 /*
