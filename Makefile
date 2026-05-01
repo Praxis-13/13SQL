@@ -34,7 +34,7 @@ DEBUG_OBJS    := $(MAIN_SRCS:$(SRC_DIR)/%.cpp=$(BUILD_DIR)/debug/%.o) $(C_SRCS:$
 ALL_DEPS      := $(RELEASE_OBJS:.o=.d) $(DEBUG_OBJS:.o=.d)
 
 FORMAT_FILES := $(shell find $(SRC_DIR) $(INCLUDE_DIR) \
-                   \( -name '*.cpp' -o -name '*.h' -o -name '*.c' \))
+                   \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.c' \))
 TIDY_SRCS    := $(shell find $(SRC_DIR) -name '*.cpp')
 
 all: $(BIN_DIR)/$(TARGET)
