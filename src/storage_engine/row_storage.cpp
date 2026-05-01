@@ -50,11 +50,11 @@ void serializeRow(Schema& schema, std::vector<ColumnValue>& values, Row& free_ro
 			throw std::runtime_error("type mismmatch");
 		}
 		size = TYPE_INFO[static_cast<uint8_t>(values[i].type)].fixed_size;
+		if (start + size > end) {
+			throw std::runtime_error("overflow");
+		}
 		switch (values[i].type) {
 		case DATA_TYPE::FLOAT64:
-			if (start + size > end) {
-				throw std::runtime_error("row is full");
-			}
 			memcpy(start, &values[i].value.FLOAT64, size);
 			break;
 		case DATA_TYPE::VARCHAR:
@@ -67,15 +67,9 @@ void serializeRow(Schema& schema, std::vector<ColumnValue>& values, Row& free_ro
 			start += values[i].value.VARCHAR.size;
 			break;
 		case DATA_TYPE::INT32:
-			if (start + size > end) {
-				throw std::runtime_error("row is full");
-			}
 			memcpy(start, &values[i].value.INT32, size);
 			break;
 		case DATA_TYPE::BOOL:
-			if (start + size > end) {
-				throw std::runtime_error("row is full");
-			}
 			memcpy(start, &values[i].value.BOOL, size);
 			break;
 		}
@@ -87,50 +81,56 @@ std::vector<ColumnValue> deserializeRow(Schema& shema, Row& valid_row) {
 	uint8_t*                 start      = valid_row.row_ptr;
 	uint8_t*                 end        = start + valid_row.row_size;
 	uint16_t                 size       = 0;
-	int                      i          = 0;
-	double                   d          = 0;
-	bool                     b          = true;
 	uint16_t                 varSize    = 0;
 	size_t                   uint16Size = sizeof(uint16_t);
-	VarChar                  v;
 	for (auto& column : shema.columns) {
 		size = TYPE_INFO[static_cast<uint8_t>(column.type)].fixed_size;
 		if (start + size > end) {
-			throw std::runtime_error("read end of row");
+			throw std::runtime_error("overflow");
 		}
 		switch (column.type) {
 
 			//   INT32
-		case DATA_TYPE::INT32:
+		case DATA_TYPE::INT32: {
+			int i = 0;
 			memcpy(&i, start, size);
 			values.emplace_back(i);
 			break;
-
+		}
 			//   FLOAT64
-		case DATA_TYPE::FLOAT64:
+		case DATA_TYPE::FLOAT64: {
+			double d = 0;
 			memcpy(&d, start, size);
 			values.emplace_back(d);
 			break;
-
+		}
 			//   BOOL
-		case DATA_TYPE::BOOL:
+		case DATA_TYPE::BOOL: {
+			bool b = true;
 			memcpy(&b, start, size);
 			values.emplace_back(b);
 			break;
-
+		}
 			// VARCHAR
-		case DATA_TYPE::VARCHAR:
+		case DATA_TYPE::VARCHAR: {
+			if (start + uint16Size > end) {
+				throw std::runtime_error("overflow");
+			}
+			VarChar v;
 			memcpy(&varSize, start, uint16Size);
 			v.size = varSize;
-
-			if (start + uint16Size + v.size > end) {
-				throw std::runtime_error("read end of row");
-			}
 			start += uint16Size;
-			v.str = new char[v.size + 1];
+
+			if (start + v.size > end) {
+				throw std::runtime_error("overflow");
+			}
+			v.str         = new char[v.size + 1];
+			v.str[v.size] = '\0';
 			memcpy(v.str, start, v.size);
 			values.emplace_back(v);
 			start += v.size;
+			continue;
+		}
 		}
 		start += size;
 	}
