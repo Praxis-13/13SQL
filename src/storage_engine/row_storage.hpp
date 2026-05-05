@@ -74,6 +74,7 @@ class Schema {
   public:
 	std::string         name;
 	std::vector<Column> columns;
+	Schema() = default;
 	Schema(std::string name) : name(std::move(name)) {};
 	Schema(std::string name, std::vector<Column>& columns)
 	    : name(std::move(name)), columns(columns) {};

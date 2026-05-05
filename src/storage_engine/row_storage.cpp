@@ -177,7 +177,6 @@ void serializeSchema(Schema& schema, Row& row) {
 	}
 	memcpy(start, &column_count, sizeof(uint16_t));
 	start += sizeof(uint16_t);
-	DATA_TYPE column_type;
 	for (auto& col : schema.columns) {
 		name_len = col.name.size();
 		if (start + sizeof(uint16_t) > end) {
@@ -202,4 +201,53 @@ void serializeSchema(Schema& schema, Row& row) {
 		start += sizeof(uint16_t);
 	}
 }
-Schema deserializeSchema(Row& row) {}
+Schema deserializeSchema(Row& row) {
+	Schema      schema;
+	uint8_t*    start        = row.row_ptr;
+	uint8_t*    end          = row.row_ptr + row.row_size;
+	uint16_t    name_len     = 0;
+	uint16_t    column_count = 0;
+	DATA_TYPE   column_type;
+	uint16_t    max_size = 0;
+	std::string name;
+
+	if (start + sizeof(uint16_t) > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(&name_len, start, sizeof(uint16_t));
+	start += sizeof(uint16_t);
+	if (start + name_len > end) {
+		throw std::runtime_error("overflow");
+	}
+	schema.name = std::string((char*)start, name_len);
+	start += name_len;
+	if (start + sizeof(uint16_t) > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(&column_count, start, sizeof(uint16_t));
+	start += sizeof(uint16_t);
+	for (uint16_t i = 0; i < column_count; i++) {
+		if (start + sizeof(uint16_t) > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(&name_len, start, sizeof(uint16_t));
+		start += sizeof(uint16_t);
+		if (start + name_len > end) {
+			throw std::runtime_error("overflow");
+		}
+		name = std::string((char*)start, name_len);
+		start += name_len;
+		if (start + sizeof(uint8_t) > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(&column_type, start, sizeof(uint8_t));
+		start += sizeof(uint8_t);
+		if (start + sizeof(uint16_t) > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(&max_size, start, sizeof(uint16_t));
+		start += sizeof(uint16_t);
+		schema.columns.emplace_back(name, column_type, max_size);
+	}
+	return schema;
+}
