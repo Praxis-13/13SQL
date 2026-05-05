@@ -13,6 +13,13 @@
 #include <string>
 #include <unistd.h>
 
+/////
+#include "cli/linenoise.h"
+
+#include <cstdlib>
+#include <sstream>
+#include <vector>
+
 /*
  * Writes usage, run modes, flags, and examples to os (stdout for --help, stderr on errors).
  * prog should be argv[0] (how the binary was invoked); falls back to "13sql" if null/empty.
@@ -120,50 +127,118 @@ static void print_command(const SqlCommand& cmd) {
  * Interactive read-eval-print loop: parses one line per input as SQL; handles exit, help, and errors.
  * prog is argv[0] for help text (invocation name).
  */
+
+static std::string strip(const std::string& str) {
+	std::size_t start = 0;
+	std::size_t end   = str.size();
+
+	while (start < str.size() && std::isspace(static_cast<unsigned char>(str[start]))) {
+		++start;
+	}
+
+	while (end > start && std::isspace(static_cast<unsigned char>(str[end - 1]))) {
+		--end;
+	}
+
+	return str.substr(start, end - start);
+}
+
+static std::string history_path() {
+	const char* home = std::getenv("HOME");
+
+	if (home == nullptr)
+		return ".13sql_history";
+
+	return std::string(home) + "/.13sql_history";
+}
+
+static void clear_screen() {
+	std::cout << "\033[2J\033[H";
+	std::cout.flush();
+}
+
+
 int command_loop(const char* prog) {
 	std::cout << "13DB: Release 0.0.1 - Development" << std::endl;
 	std::cout << "MVP Database\n" << std::endl;
-	std::cout << "Type \"help\" for usage, \"exit;\" to quit\n" << std::endl;
+	std::cout << "Type \".help\" for usage, \".exit\" to quit\n" << std::endl;
+
 	std::vector<SqlCommand> commands;
-	while (1) {
-		std::cout << "13SQL > ";
-		std::string line;
-		if (!std::getline(std::cin, line))
+	std::string             sql_buffer;
+	std::string             hist_file = history_path();
+
+	linenoiseHistorySetMaxLen(1000);
+	linenoiseHistoryLoad(hist_file.c_str());
+
+	while (true) {
+		const std::string prompt = sql_buffer.empty() ? "13SQL > " : "       > ";
+
+		char* raw = linenoise(prompt.c_str());
+
+		if (raw == nullptr)
 			break;
 
-		std::string trimmed = line;
-		std::size_t start = 0;
-		while (start < trimmed.size() && std::isspace(static_cast<unsigned char>(trimmed[start])))
-			++start;
-		trimmed = trimmed.substr(start);
+		std::string line(raw);
+		linenoiseFree(raw);
 
-		if (repl_line_requests_help(trimmed)) {
-			print_help(std::cout, prog);
+
+
+		std::string trimmed = strip(line);
+
+
+		if (trimmed.empty())
 			continue;
+
+		linenoiseHistoryAdd(line.c_str());
+		linenoiseHistorySave(hist_file.c_str());
+
+		if (sql_buffer.empty()) {
+			if (trimmed == "exit" || trimmed == "quit" || trimmed == "exit;" ||
+			    trimmed == "EXIT") {
+				break;
+			}
+
+			if (trimmed == "help" || repl_line_requests_help(trimmed)) {
+				print_help(std::cout, prog);
+				continue;
+			}
+
+			if (sql_buffer.empty()) {
+				if (trimmed == "CLEAR;" || trimmed == "CLEAR" || trimmed == "clear" ||
+				    trimmed == "clear;") {
+					clear_screen();
+					continue;
+				}
+			}
 		}
 
-		if (!trimmed.empty()) {
-			std::string cmd_start = trimmed.substr(0, 4);
-			if (cmd_start == "exit" || cmd_start == "EXIT")
-				break;
-		}
+		sql_buffer += line;
+		sql_buffer += '\n';
+
+		if (sql_buffer.find(';') == std::string::npos)
+			continue;
 
 		try {
-			std::istringstream iss(line);
+			std::istringstream iss(sql_buffer);
 			commands = parse_commands(iss);
+
 			for (const auto& cmd : commands)
 				print_command(cmd);
+
 		} catch (const SqlError& ex) {
 			std::cerr << sql_error_type_string(ex.type) << " error";
+
 			if (ex.line > 0)
 				std::cerr << " (line " << ex.line << ")";
 
 			std::cerr << ": " << ex.what() << '\n';
 		}
+
+		sql_buffer.clear();
 	}
+
 	return 0;
 }
-
 int main(int argc, char** argv) {
 	try {
 		std::vector<SqlCommand> commands;
