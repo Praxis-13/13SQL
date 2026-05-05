@@ -44,6 +44,7 @@ enum class AstNodeKind {
 	STMT_COMMIT,       /* COMMIT                                     (future) */
 	STMT_ROLLBACK,     /* ROLLBACK [TO SAVEPOINT …]                  (future) */
 	STMT_EXPLAIN,      /* EXPLAIN …                                  (future) */
+	STMT_SHOW,         /* SHOW TABLES | SHOW TABLE name              */
 
 	/* -----------------------------------------------------------------------
 	 * Expressions  (produce a value; appear in SELECT list, WHERE, etc.)
@@ -461,6 +462,19 @@ struct AstExplainStmt : AstNode {
 
 	explicit AstExplainStmt(AstNodePtr inner, int ln = 0)
 	    : AstNode(KIND, ln), inner(std::move(inner)) {}
+};
+
+/* ---------------------------------------------------------------------------
+ * AstShowStmt — SHOW TABLES ; or SHOW TABLE name ;
+ * -------------------------------------------------------------------------*/
+struct AstShowStmt : AstNode {
+	static constexpr AstNodeKind KIND = AstNodeKind::STMT_SHOW;
+
+	bool show_tables;       /* true for SHOW TABLES, false for SHOW TABLE <name> */
+	std::string table_name; /* empty if show_tables is true */
+
+	explicit AstShowStmt(int ln = 0)
+	    : AstNode(KIND, ln), show_tables(true) {}
 };
 
 #endif /* AST_NODE_H */

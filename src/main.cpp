@@ -1,16 +1,22 @@
 /*
  * Top-level CLI entry point for 13SQL MVP.
  * Reads SQL from a file path, from piped stdin (non-TTY), or interactively; parses to SqlCommand.
- * Default: one summary line per command; `-v`/`--verbose` adds line, tokens, and AST. Use `-h`/`--help` for usage.
- * Returns non-zero on parse or I/O errors.
+ * Default: one summary line per command; `-v`/`--verbose` adds line, tokens, and AST. Use
+ * `-h`/`--help` for usage. Returns non-zero on parse or I/O errors.
  */
 
 #include "13sql.hpp"
+#include "include/catalog/catalog.h"
+#include "planner/query_planner.h"
+#include <sys/stat.h>
 
 #include <cctype>
 #include <exception>
 #include <iostream>
+#include <iomanip>
 #include <string>
+#include <vector>
+#include <algorithm>
 #include <unistd.h>
 
 /////
@@ -30,8 +36,10 @@ static void print_help(std::ostream& os, const char* prog) {
 	   << "Usage:\n  " << p << " [options] [FILE.sql]\n\n"
 	   << "Options:\n"
 	   << "  -h, --help          Show this help and exit.\n"
-	   << "  -v, --verbose       For each statement: source line, token stream, summary line, AST.\n"
-	   << "                      With FILE: read that file. Without FILE: SQL must be piped on stdin.\n\n"
+	   << "  -v, --verbose       For each statement: source line, token stream, summary line, "
+	      "AST.\n"
+	   << "                      With FILE: read that file. Without FILE: SQL must be piped on "
+	      "stdin.\n\n"
 	   << "Interactive REPL meta-commands:\n"
 	   << "  help, --help, -h    Print this help.\n\n"
 	   << "Examples:\n"
@@ -116,18 +124,64 @@ static void print_command(const SqlCommand& cmd) {
 		std::cout << "SELECT" << (c.select_all ? " *" : "") << " FROM " << c.table_name << "\n";
 		break;
 	}
+	case SQL_SHOW: {
+		const auto& c = std::get<ShowCmd>(cmd.data);
+		if (c.show_tables) {
+			std::cout << "SHOW TABLES\n";
+		} else {
+			std::cout << "SHOW TABLE " << c.table_name << "\n";
+		}
+		break;
+	}
 	default:
 		std::cout << "UNKNOWN_COMMAND\n";
 		break;
 	}
 }
 
+static void PrintTable(const std::vector<std::string>& headers, const std::vector<std::vector<std::string>>& rows) {
+	if (headers.empty()) return;
+	
+	std::vector<size_t> widths(headers.size());
+	for (size_t i = 0; i < headers.size(); ++i) widths[i] = headers[i].size();
+
+	for (const auto& row : rows) {
+		for (size_t i = 0; i < row.size() && i < widths.size(); ++i) {
+			widths[i] = std::max(widths[i], row[i].size());
+		}
+	}
+
+	auto print_separator = [&]() {
+		std::cout << "+";
+		for (auto w : widths) {
+			std::cout << std::string(w + 2, '-') << "+";
+		}
+		std::cout << "\n";
+	};
+
+	print_separator();
+	std::cout << "|";
+	for (size_t i = 0; i < headers.size(); ++i) {
+		std::cout << " " << std::left << std::setw(widths[i]) << headers[i] << " |";
+	}
+	std::cout << "\n";
+	print_separator();
+
+	for (const auto& row : rows) {
+		std::cout << "|";
+		for (size_t i = 0; i < widths.size(); ++i) {
+			std::string val = (i < row.size()) ? row[i] : "";
+			std::cout << " " << std::left << std::setw(widths[i]) << val << " |";
+		}
+		std::cout << "\n";
+	}
+	if (!rows.empty()) print_separator();
+}
 
 /*
- * Interactive read-eval-print loop: parses one line per input as SQL; handles exit, help, and errors.
- * prog is argv[0] for help text (invocation name).
+ * Interactive read-eval-print loop: parses one line per input as SQL; handles exit, help, and
+ * errors. prog is argv[0] for help text (invocation name).
  */
-
 static std::string strip(const std::string& str) {
 	std::size_t start = 0;
 	std::size_t end   = str.size();
@@ -157,8 +211,7 @@ static void clear_screen() {
 	std::cout.flush();
 }
 
-
-int command_loop(const char* prog) {
+int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::QueryPlanner& planner) {
 	std::cout << "13DB: Release 0.0.1 - Development" << std::endl;
 	std::cout << "MVP Database\n" << std::endl;
 	std::cout << "Type \".help\" for usage, \".exit\" to quit\n" << std::endl;
@@ -221,10 +274,40 @@ int command_loop(const char* prog) {
 		try {
 			std::istringstream iss(sql_buffer);
 			commands = parse_commands(iss);
-
-			for (const auto& cmd : commands)
+			for (const auto& cmd : commands) {
 				print_command(cmd);
-
+				if (cmd.ast) {
+					try {
+						auto plan = planner.Plan(*cmd.ast);
+						if (plan->GetType() == planner::PlanNodeType::CREATE_TABLE) {
+							auto create_plan = static_cast<planner::CreateTablePlanNode*>(plan.get());
+							catalog.CreateTable(create_plan->GetTableName(), create_plan->GetColumns());
+							std::cout << "Table '" << create_plan->GetTableName() << "' created successfully.\n";
+						} else if (plan->GetType() == planner::PlanNodeType::SHOW) {
+							auto show_plan = static_cast<planner::ShowPlanNode*>(plan.get());
+							if (show_plan->IsShowTables()) {
+								auto tables = catalog.GetTableNames();
+								std::vector<std::string> headers = {"Table Name"};
+								std::vector<std::vector<std::string>> rows;
+								for (const auto& t : tables) rows.push_back({t});
+								PrintTable(headers, rows);
+							} else {
+								auto schema = catalog.GetTableSchema(show_plan->GetTableName());
+								std::vector<std::string> headers = {"Column Name", "Type", "Size"};
+								std::vector<std::vector<std::string>> rows;
+								for (const auto& col : schema->GetColumns()) {
+									rows.push_back({col.name, catalog::DataTypeToString(col.type), std::to_string(col.size)});
+								}
+								PrintTable(headers, rows);
+							}
+						} else {
+							std::cout << "Planned execution for node type: " << static_cast<int>(plan->GetType()) << "\n";
+						}
+					} catch (const std::exception& e) {
+						std::cerr << "Planner/Catalog Error: " << e.what() << "\n";
+					}
+				}
+			}
 		} catch (const SqlError& ex) {
 			std::cerr << sql_error_type_string(ex.type) << " error";
 
@@ -240,6 +323,14 @@ int command_loop(const char* prog) {
 	return 0;
 }
 int main(int argc, char** argv) {
+	// Create data directory
+	struct stat st;
+	if (stat("./data", &st) == -1) {
+		mkdir("./data", 0700);
+	}
+	catalog::DiskCatalog catalog("./data");
+	planner::QueryPlanner planner(&catalog);
+
 	try {
 		std::vector<SqlCommand> commands;
 
@@ -292,6 +383,37 @@ int main(int argc, char** argv) {
 					print_ast(cmd.ast.get());
 					std::cout << '\n';
 				}
+				if (cmd.ast) {
+					try {
+						auto plan = planner.Plan(*cmd.ast);
+						if (plan->GetType() == planner::PlanNodeType::CREATE_TABLE) {
+							auto create_plan = static_cast<planner::CreateTablePlanNode*>(plan.get());
+							catalog.CreateTable(create_plan->GetTableName(), create_plan->GetColumns());
+							std::cout << "Table '" << create_plan->GetTableName() << "' created successfully.\n";
+						} else if (plan->GetType() == planner::PlanNodeType::SHOW) {
+							auto show_plan = static_cast<planner::ShowPlanNode*>(plan.get());
+							if (show_plan->IsShowTables()) {
+								auto tables = catalog.GetTableNames();
+								std::vector<std::string> headers = {"Table Name"};
+								std::vector<std::vector<std::string>> rows;
+								for (const auto& t : tables) rows.push_back({t});
+								PrintTable(headers, rows);
+							} else {
+								auto schema = catalog.GetTableSchema(show_plan->GetTableName());
+								std::vector<std::string> headers = {"Column Name", "Type", "Size"};
+								std::vector<std::vector<std::string>> rows;
+								for (const auto& col : schema->GetColumns()) {
+									rows.push_back({col.name, catalog::DataTypeToString(col.type), std::to_string(col.size)});
+								}
+								PrintTable(headers, rows);
+							}
+						} else {
+							std::cout << "Planned execution for node type: " << static_cast<int>(plan->GetType()) << "\n";
+						}
+					} catch (const std::exception& e) {
+						std::cerr << "Planner/Catalog Error: " << e.what() << "\n";
+					}
+				}
 			}
 		};
 
@@ -302,7 +424,7 @@ int main(int argc, char** argv) {
 			commands = parse_commands(std::cin);
 			dump_commands();
 		} else {
-			command_loop(argv[0]);
+			command_loop(argv[0], catalog, planner);
 		}
 
 		return 0;
@@ -318,4 +440,3 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 }
-
