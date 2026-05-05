@@ -72,10 +72,11 @@ struct Column {
 
 class Schema {
   public:
+	uint64_t            id;
 	std::string         name;
 	std::vector<Column> columns;
 	Schema() = default;
-	Schema(std::string name) : name(std::move(name)) {};
+	Schema(uint64_t id, std::string name) : id(id), name(std::move(name)) {};
 	Schema(std::string name, std::vector<Column>& columns)
 	    : name(std::move(name)), columns(columns) {};
 };

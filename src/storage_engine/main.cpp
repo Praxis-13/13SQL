@@ -88,7 +88,7 @@ std::ostream& operator<<(std::ostream& os, DATA_TYPE data) {
 
 int main() {
 	Row    row = {buffer, row_size};
-	Schema schema(std::string("TABLE NAME"));
+	Schema schema(100000, std::string("TABLE NAME"));
 	schema.columns.emplace_back(std::string("name"), DATA_TYPE::INT32);
 	schema.columns.emplace_back(std::string("age"), DATA_TYPE::INT32);
 	schema.columns.emplace_back(std::string("salary"), DATA_TYPE::INT32);
@@ -100,6 +100,8 @@ int main() {
 	printMemory(row.row_ptr, row.row_size);
 
 	Schema sche = deserializeSchema(row);
+
+	std::cout << "\ntable id: " << sche.id << '\n';
 	std::cout << "table name: " << sche.name << '\n';
 	for (auto& col : sche.columns) {
 		std::cout << "name: " << col.name << '\n';

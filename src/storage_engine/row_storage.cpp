@@ -160,6 +160,11 @@ void serializeSchema(Schema& schema, Row& row) {
 	uint16_t name_len = schema.name.size();
 	uint8_t* start    = row.row_ptr;
 	uint8_t* end      = row.row_ptr + row.row_size;
+	if (start + sizeof(uint64_t) > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(start, &schema.id, sizeof(uint64_t));
+	start += sizeof(uint64_t);
 	if (start + sizeof(uint16_t) > end) {
 		throw std::runtime_error("overflow");
 	}
@@ -210,7 +215,11 @@ Schema deserializeSchema(Row& row) {
 	DATA_TYPE   column_type;
 	uint16_t    max_size = 0;
 	std::string name;
-
+	if (start + sizeof(uint64_t) > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(&schema.id, start, sizeof(uint64_t));
+	start += sizeof(uint64_t);
 	if (start + sizeof(uint16_t) > end) {
 		throw std::runtime_error("overflow");
 	}
