@@ -138,3 +138,68 @@ std::vector<ColumnValue> deserializeRow(Schema& shema, Row& valid_row) {
 
 	return values;
 }
+
+/*
+  [shcema name len  : 2 byte  ]
+  [schema name      : bytes   ]
+  [column count     : 2 byte  ]
+  REPEATED column count TIMES:
+    [column name len  : 2 byte  ]
+    [column name      : bytes   ]
+    [column type      : 1 byte  ]
+    [column max size  : 2 byte  ]
+Note:
+- All integers are stored in native endianness (not portable yet)
+- Strings are stored as raw bytes (no null terminator)
+- column_max_size is meaningful only for VARCHAR
+- Layout is packed (no padding or alignment)
+
+*/
+
+void serializeSchema(Schema& schema, Row& row) {
+	uint16_t name_len = schema.name.size();
+	uint8_t* start    = row.row_ptr;
+	uint8_t* end      = row.row_ptr + row.row_size;
+	if (start + sizeof(uint16_t) > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(start, &name_len, sizeof(uint16_t));
+	start += sizeof(uint16_t);
+	if (start + name_len > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(start, schema.name.data(), name_len);
+	start += name_len;
+
+	uint16_t column_count = schema.columns.size();
+	if (sizeof(uint16_t) + start > end) {
+		throw std::runtime_error("overflow");
+	}
+	memcpy(start, &column_count, sizeof(uint16_t));
+	start += sizeof(uint16_t);
+	DATA_TYPE column_type;
+	for (auto& col : schema.columns) {
+		name_len = col.name.size();
+		if (start + sizeof(uint16_t) > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(start, &name_len, sizeof(uint16_t));
+		start += sizeof(uint16_t);
+		if (start + name_len > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(start, col.name.data(), name_len);
+		start += name_len;
+		if (start + 1 > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(start, &col.type, 1);
+		start++;
+		if (start + sizeof(uint16_t) > end) {
+			throw std::runtime_error("overflow");
+		}
+		memcpy(start, &col.max_size, sizeof(uint16_t));
+		start += sizeof(uint16_t);
+	}
+}
+Schema deserializeSchema(Row& row) {}

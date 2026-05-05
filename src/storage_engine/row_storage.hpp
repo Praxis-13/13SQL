@@ -4,6 +4,7 @@
 #include "row_storage_format.hpp"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 /*
@@ -56,22 +57,31 @@ static constexpr TypeInfo TYPE_INFO[]{{0, true},   // VARCHAR,
  */
 struct Column {
   public:
-	DATA_TYPE type;
-	uint16_t  max_size;
-	Column(DATA_TYPE type, uint16_t size = 0) : type(type), max_size(size) {};
+	std::string name;
+	DATA_TYPE   type;
+	uint16_t    max_size;
+	Column(std::string name, DATA_TYPE type, uint16_t size = 0)
+	    : name(std::move(name)), type(type), max_size(size) {};
 };
 
 /*
  * Schema definition for a row.
- *
  * Maintains an ordered list of columns describing
  * the layout and interpretation of row data.
  */
 
 class Schema {
   public:
+	std::string         name;
 	std::vector<Column> columns;
+	Schema(std::string name) : name(std::move(name)) {};
+	Schema(std::string name, std::vector<Column>& columns)
+	    : name(std::move(name)), columns(columns) {};
 };
+
+void serializeSchema(Schema& schema, Row& row);
+
+Schema deserializeSchema(Row& row);
 
 /*
  * Runtime representation of a variable-length string.
