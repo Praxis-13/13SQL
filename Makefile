@@ -1,19 +1,17 @@
 CXX         := g++
 CC          := gcc
 SRC_DIR     := src
-BUILD_DIR   := build
-BIN_DIR     := bin
-INCLUDE_DIR := include
+BUILD_DIR   := src/build
+BIN_DIR     := src/bin
+INCLUDE_DIR := src/include
+INCLUDES 	:= -I$(INCLUDE_DIR) -I$(SRC_DIR)
 TARGET      := 13sql
 
 PREFIX      ?= /usr/local
 BIN_INSTALL := $(PREFIX)/bin
 INC_INSTALL := $(PREFIX)/include
-INSTALL_HEADERS      := $(INCLUDE_DIR)/13sql.h
-INSTALL_PARSER_HEADERS := $(SRC_DIR)/parser/sql_defs.h $(SRC_DIR)/parser/sql_keywords.h \
-                          $(SRC_DIR)/parser/ast_node.h $(SRC_DIR)/parser/ast.h \
-                          $(SRC_DIR)/parser/ast_parser.h $(SRC_DIR)/parser/parser.h \
-                          $(SRC_DIR)/parser/tokenizer.h
+INSTALL_HEADERS      := $(INCLUDE_DIR)/13sql.hpp
+INSTALL_PARSER_HEADERS := $(SRC_DIR)/parser/sql_grammar.h $(SRC_DIR)/parser/sql_syntax.h $(SRC_DIR)/parser/parser.h $(SRC_DIR)/parser/tokenizer.h
 
 CXXFLAGS  := -Wall -Wextra -Werror -pedantic -std=c++17
 CFLAGS    := -Wall -Wextra -Werror -pedantic -std=c17
@@ -86,7 +84,7 @@ install: all
 
 uninstall:
 	rm -f $(BIN_INSTALL)/$(TARGET)
-	rm -f $(INC_INSTALL)/13sql.h
+	rm -f $(INC_INSTALL)/13sql.hpp
 	rm -f $(INC_INSTALL)/parser/sql_grammar.h $(INC_INSTALL)/parser/sql_syntax.h $(INC_INSTALL)/parser/parser.h $(INC_INSTALL)/parser/tokenizer.h
 	@echo "Uninstalled $(TARGET) and headers from $(PREFIX)"
 
@@ -100,16 +98,11 @@ tidy:
 		echo "clang-tidy not found; install it (e.g. apt install clang-tidy) to run static analysis."; \
 	fi
 
-test: all
-	python3 -m unittest discover -s tests -v
-
 help:
 	@echo "Targets:"
 	@echo "  make            Build release (default)"
 	@echo "  make debug      Build with ASan + UBSan sanitizers"
 	@echo "  make run        Build release and execute (ARGS=file.sql)"
-	@echo "  ./bin/13sql --help   CLI usage, flags (-v/--verbose), run modes"
-	@echo "  make test       Build release and run Python integration tests"
 	@echo "  make clean      Remove all generated files"
 	@echo "  make format     Run clang-format on all source files"
 	@echo "  make tidy       Run clang-tidy static analysis"
@@ -117,4 +110,4 @@ help:
 	@echo "  make uninstall  Remove installed files"
 	@echo "  make help       Show this message"
 
-.PHONY: all debug run clean install uninstall format tidy test help
+.PHONY: all debug run clean install uninstall format tidy help

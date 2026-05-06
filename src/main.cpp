@@ -5,7 +5,7 @@
  * Returns non-zero on parse or I/O errors.
  */
 
-#include "13sql.h"
+#include "13sql.hpp"
 
 #include <cctype>
 #include <exception>
