@@ -3,8 +3,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <iostream>
-#include <iterator>
 
 #define PAGE_SIZE 0x1000   // Fixed page size (4KB)
 #define OFFSET_MASK 0x7FFF // Lower 15 bits = offset
@@ -97,8 +95,8 @@ struct PageHeader {
  */
 
 struct Row {
-	unsigned char* row_ptr;
-	unsigned int   row_size;
+	uint8_t* row_ptr;
+	uint32_t row_size;
 };
 
 /*
@@ -120,9 +118,9 @@ struct Row {
 
 class Page {
   private:
-	unsigned char* pagePtr; // base address of the page
-	PageHeader*    header;  // pointer into pagePtr
-	Slot*          slots;   // pointer to slot array
+	uint8_t*    pagePtr; // base address of the page
+	PageHeader* header;  // pointer into pagePtr
+	Slot*       slots;   // pointer to slot array
 
   public:
 	/*
@@ -137,10 +135,10 @@ class Page {
 	 * - invalidation occurs if page is modified during iteration
 	 */
 	struct Iterator {
-		Page*          parent;
-		unsigned int   row_size;
-		unsigned char* row_ptr;
-		unsigned int   current_index = 0;
+		Page*    parent;
+		uint32_t row_size;
+		uint8_t* row_ptr;
+		uint32_t current_index = 0;
 		Iterator(Page* parent);
 		Iterator operator*();  // dereference current row
 		void     operator++(); // advance to next valid slot
@@ -152,7 +150,7 @@ class Page {
 	 *
 	 * pagePtr must point to a PAGE_SIZE-aligned buffer.
 	 */
-	Page(unsigned char* pagePtr, PageHeader header);
+	Page(uint8_t* pagePtr, PageHeader header);
 	/*
 	 * Initialize or overwrite the page header.
 	 */
@@ -160,7 +158,7 @@ class Page {
 	/*
 	 * Extract offset from slot (masked).
 	 */
-	unsigned int getSlotOffset(Slot& slot);
+	uint32_t getSlotOffset(Slot& slot);
 	/*
 	 * Check if slot is marked valid.
 	 */
@@ -176,7 +174,7 @@ class Page {
 	/*
 	 * Check if index is within slot array bounds.
 	 */
-	bool isValidIndex(unsigned int index);
+	bool isValidIndex(uint32_t index);
 	/*
 	 * Access underlying page header.
 	 */
@@ -191,19 +189,19 @@ class Page {
 	 *
 	 * Undefined behavior if insufficient space.
 	 */
-	void insertRow(unsigned char* rowPtr, unsigned long size);
+	void insertRow(uint8_t* rowPtr, unsigned long size);
 	/*
 	 * Mark row as deleted, invalid (lazy deletion).
 	 */
-	void deleteRow(unsigned int index);
+	void deleteRow(uint32_t index);
 	/*
 	 *  overwrite the row if the size is valid
 	 */
-	void updateRow(unsigned char* rowPtr, unsigned long size, unsigned int index);
+	void updateRow(uint8_t* rowPtr, unsigned long size, uint32_t index);
 	/*
 	 *  return a row and it size, throw error if invalid index
 	 */
-	Row readRow(unsigned int index);
+	Row readRow(uint32_t index);
 
 	/*
 	 * Iteration API over valid rows.

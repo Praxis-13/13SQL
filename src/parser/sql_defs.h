@@ -49,6 +49,7 @@ typedef enum SqlStatementKind {
 	SQL_EXPLAIN,
 	SQL_ANALYZE,
 	SQL_VACUUM,
+	SQL_SHOW,
 
 	SQL_INVALID /* Sentinel — unknown / error */
 } SqlStatementKind;

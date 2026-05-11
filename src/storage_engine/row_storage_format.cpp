@@ -1,4 +1,4 @@
-#include "row_storage_format.h"
+#include "row_storage_format.hpp"
 
 #include <stdexcept>
 #include <strings.h>
