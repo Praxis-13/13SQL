@@ -8,3 +8,8 @@ bin/
 *.pyc
 __pycache__/
 *.d
+*/a.out
+a.out
+/data
+*/*a.out
+GIT-CONTRIBUTION.md

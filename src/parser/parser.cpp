@@ -189,6 +189,15 @@ static SqlCommand ast_to_command(AstNodePtr ast, std::vector<Token> tokens, int 
 		cmd.data      = std::move(sc);
 		break;
 	}
+	case AstNodeKind::STMT_SHOW: {
+		const auto& n = ast_cast<AstShowStmt>(*cmd.ast);
+		ShowCmd sc;
+		sc.show_tables = n.show_tables;
+		sc.table_name  = n.table_name;
+		cmd.kind       = SQL_SHOW;
+		cmd.data       = std::move(sc);
+		break;
+	}
 	default:
 		throw SqlError(SQL_ERROR_INTERNAL, line, "Unexpected AST root kind.");
 	}

@@ -124,6 +124,7 @@ static AstNodePtr parse_update_stmt(TokenCursor& cur);
 static AstNodePtr parse_delete_stmt(TokenCursor& cur);
 static AstNodePtr parse_drop_table(TokenCursor& cur);
 static AstNodePtr parse_explain_stmt(TokenCursor& cur);
+static AstNodePtr parse_show_stmt(TokenCursor& cur);
 
 /* ===========================================================================
  * build_ast — public entry point.
@@ -147,6 +148,7 @@ AstNodePtr build_ast(const std::vector<Token>& tokens, int line) {
 	if (kw == SQL::Keywords::DELETE_) return parse_delete_stmt(cur);
 	if (kw == SQL::Keywords::DROP)    return parse_drop_table(cur);
 	if (kw == SQL::Keywords::EXPLAIN) return parse_explain_stmt(cur);
+	if (kw == SQL::Keywords::SHOW)    return parse_show_stmt(cur);
 
 	throw SqlError(SQL_ERROR_UNSUPPORTED, line,
 	               "Unsupported statement type: '" + kw + "'.");
@@ -239,9 +241,7 @@ static AstNodePtr parse_insert_stmt(TokenCursor& cur) {
 }
 
 /* ---------------------------------------------------------------------------
- * CREATE TABLE name ;
- *
- * MVP: no column definitions — table is created as a name-only shell.
+ * CREATE TABLE name (col_name col_type, ...);
  * -------------------------------------------------------------------------*/
 static AstNodePtr parse_create_table(TokenCursor& cur) {
 	int line = cur.line;
@@ -252,7 +252,56 @@ static AstNodePtr parse_create_table(TokenCursor& cur) {
 	cur.expect_keyword(SQL::Keywords::TABLE);
 	node->table_name = cur.expect_identifier();
 
+	if (cur.try_symbol('(')) {
+		while (true) {
+			auto col_line = cur.line;
+			std::string col_name = cur.expect_identifier();
+			
+			// Try to get type (either identifier or keyword depending on parser)
+			std::string col_type;
+			if (cur.peek_type() == TOKEN_IDENTIFIER || cur.peek_type() == TOKEN_KEYWORD) {
+				col_type = cur.peek_value();
+				cur.consume();
+			} else {
+				throw SqlError(SQL_ERROR_SYNTAX, col_line, "Expected column type.");
+			}
+
+			node->columns.push_back(std::make_unique<AstColumnDef>(col_name, col_type, false, false, false, nullptr, col_line));
+			if (!cur.try_symbol(',')) break;
+		}
+		cur.expect_symbol(')');
+	}
+
 	/* ; */
+	cur.expect_symbol(';');
+	cur.expect_end();
+
+	return node;
+}
+
+/* ---------------------------------------------------------------------------
+ * SHOW TABLES ; or SHOW TABLE name ;
+ * -------------------------------------------------------------------------*/
+static AstNodePtr parse_show_stmt(TokenCursor& cur) {
+	int line = cur.line;
+	auto node = std::make_unique<AstShowStmt>(line);
+
+	cur.expect_keyword(SQL::Keywords::SHOW);
+	
+	std::string next_word = cur.peek_value();
+	for (auto& c : next_word) c = std::toupper(c);
+
+	if (next_word == "TABLES") {
+		cur.consume();
+		node->show_tables = true;
+	} else if (next_word == "TABLE") {
+		cur.consume();
+		node->show_tables = false;
+		node->table_name = cur.expect_identifier();
+	} else {
+		throw SqlError(SQL_ERROR_SYNTAX, line, "Expected TABLES or TABLE after SHOW.");
+	}
+
 	cur.expect_symbol(';');
 	cur.expect_end();
 
@@ -388,6 +437,18 @@ static void print_node(const AstNode* node, std::vector<bool> path) {
 			print_node(n.from.get(), path);
 			path.pop_back();
 			path.pop_back();
+		}
+		break;
+	}
+
+	case AstNodeKind::STMT_SHOW: {
+		const auto& n = ast_cast<AstShowStmt>(*node);
+		std::cout << make_prefix(path)
+		          << "ShowStmt  (line " << n.line << ")\n";
+		if (n.show_tables) {
+			attr(false, "target: TABLES");
+		} else {
+			attr(false, "target: TABLE \"" + n.table_name + "\"");
 		}
 		break;
 	}

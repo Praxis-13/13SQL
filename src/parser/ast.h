@@ -54,14 +54,22 @@ struct SelectCmd {
 };
 
 /* ---------------------------------------------------------------------------
+ * SHOW TABLES or SHOW TABLE <name>;
+ * -------------------------------------------------------------------------*/
+struct ShowCmd {
+	bool        show_tables;
+	std::string table_name;
+};
+
+/* ---------------------------------------------------------------------------
  * Top-level command — contract between parser and executor.
  * `kind` discriminates the active variant inside `data`.
  * `tokens` carries the full token stream for downstream stages (AST, debug).
  * -------------------------------------------------------------------------*/
 struct SqlCommand {
-	SqlStatementKind                                   kind;
-	std::variant<CreateTableCmd, InsertCmd, SelectCmd> data;
-	std::vector<Token>                                 tokens;
+	SqlStatementKind                                             kind;
+	std::variant<CreateTableCmd, InsertCmd, SelectCmd, ShowCmd>  data;
+	std::vector<Token>                                           tokens;
 	int                                                line = 0; /* 1-based source line */
 	std::string                                        source; /* statement text after split/trim (for display) */
 	AstNodePtr                                         ast;    /* typed AST root; nullptr if not built */

@@ -10,6 +10,10 @@ std::unique_ptr<AbstractPlanNode> QueryPlanner::Plan(const AstNode& ast) {
             return PlanSelect(ast_cast<AstSelectStmt>(ast));
         case AstNodeKind::STMT_INSERT:
             return PlanInsert(ast_cast<AstInsertStmt>(ast));
+        case AstNodeKind::STMT_CREATE_TABLE:
+            return PlanCreateTable(ast_cast<AstCreateTableStmt>(ast));
+        case AstNodeKind::STMT_SHOW:
+            return PlanShow(ast_cast<AstShowStmt>(ast));
         default:
             throw std::runtime_error("Unsupported AST node kind for planning.");
     }
@@ -80,6 +84,40 @@ std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanInsert(const AstInsertStmt& 
 
     // Generate Insert node
     return std::make_unique<InsertPlanNode>(table_schema, table_name, raw_values);
+}
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanCreateTable(const AstCreateTableStmt& stmt) {
+    std::vector<catalog::ColumnDef> columns;
+    for (const auto& col_ast : stmt.columns) {
+        const auto& col_def = ast_cast<AstColumnDef>(*col_ast);
+        catalog::DataType type;
+        uint32_t size = 4; // Default size
+
+        std::string type_name = col_def.type_name;
+        // Basic uppercase conversion for type matching
+        for (auto& c : type_name) c = std::toupper(c);
+
+        if (type_name == "INT" || type_name == "INTEGER") {
+            type = catalog::DataType::INT32;
+            size = 4;
+        } else if (type_name == "VARCHAR" || type_name == "TEXT") {
+            type = catalog::DataType::VARCHAR;
+            size = 255; // Default max size for now
+        } else if (type_name == "BOOLEAN" || type_name == "BOOL") {
+            type = catalog::DataType::BOOLEAN;
+            size = 1;
+        } else {
+            throw std::runtime_error("Unsupported data type in CREATE TABLE: " + col_def.type_name);
+        }
+
+        columns.emplace_back(col_def.col_name, type, size);
+    }
+    
+    return std::make_unique<CreateTablePlanNode>(stmt.table_name, std::move(columns));
+}
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanShow(const AstShowStmt& stmt) {
+    return std::make_unique<ShowPlanNode>(stmt.show_tables, stmt.table_name);
 }
 
 } // namespace planner
