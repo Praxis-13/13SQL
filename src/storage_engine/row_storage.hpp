@@ -171,3 +171,5 @@ void serializeRow(Schema& schema, std::vector<ColumnValue>& values, Row& free_ro
  */
 std::vector<ColumnValue> deserializeRow(Schema& shema, Row& valid_row);
 #endif
+
+

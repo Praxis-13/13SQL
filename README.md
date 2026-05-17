@@ -139,3 +139,12 @@ It is widely used in applications ranging from embedded systems to mobile device
 
 13SQL represents a **robust example of a minimal, high-integrity SQL database engine**.
 Its simplicity, portability, and ACID compliance make it an ideal subject for **systems-level study, embedded use, and research on database internals**.
+
+src/parser/ast.h
+src/parser/ast_node.h
+src/planner/query_planner.cpp
+src/planner/query_planner.h
+src/include/planner/...
+src/include/executor/...
+src/backend/executor/...
+src/storage_engine/row_storage_format.hpp
