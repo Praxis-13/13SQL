@@ -141,7 +141,7 @@ static void print_command(const SqlCommand& cmd) {
 
 static void PrintTable(const std::vector<std::string>& headers, const std::vector<std::vector<std::string>>& rows) {
 	if (headers.empty()) return;
-	
+
 	std::vector<size_t> widths(headers.size());
 	for (size_t i = 0; i < headers.size(); ++i) widths[i] = headers[i].size();
 
@@ -182,6 +182,22 @@ static void PrintTable(const std::vector<std::string>& headers, const std::vecto
  * Interactive read-eval-print loop: parses one line per input as SQL; handles exit, help, and
  * errors. prog is argv[0] for help text (invocation name).
  */
+
+
+static std::string history_path() {
+	const char* home = std::getenv("HOME");
+
+	if (home == nullptr)
+		return ".13sql_history";
+
+	return std::string(home) + "/.13sql_history";
+}
+
+static void clear_screen() {
+	std::cout << "\033[2J\033[H";
+	std::cout.flush();
+}
+
 static std::string strip(const std::string& str) {
 	std::size_t start = 0;
 	std::size_t end   = str.size();
@@ -197,18 +213,29 @@ static std::string strip(const std::string& str) {
 	return str.substr(start, end - start);
 }
 
-static std::string history_path() {
-	const char* home = std::getenv("HOME");
-
-	if (home == nullptr)
-		return ".13sql_history";
-
-	return std::string(home) + "/.13sql_history";
+static std::string to_lower(std::string str) {
+	for (char& c : str) {
+		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	}
+	return str;
 }
 
-static void clear_screen() {
-	std::cout << "\033[2J\033[H";
-	std::cout.flush();
+static std::string history_entry(std::string query) {
+	for (char& c : query) {
+		if (c == '\n' || c == '\r')
+			c = ' ';
+	}
+
+	return strip(query);
+}
+
+static void save_history_command(const std::string& hist_file, const std::string& command) {
+	std::string entry = strip(command);
+
+	if (!entry.empty()) {
+		linenoiseHistoryAdd(entry.c_str());
+		linenoiseHistorySave(hist_file.c_str());
+	}
 }
 
 int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::QueryPlanner& planner) {
@@ -234,34 +261,76 @@ int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::Query
 		std::string line(raw);
 		linenoiseFree(raw);
 
-
-
 		std::string trimmed = strip(line);
-
+		std::string command = to_lower(trimmed);
 
 		if (trimmed.empty())
 			continue;
 
-		linenoiseHistoryAdd(line.c_str());
-		linenoiseHistorySave(hist_file.c_str());
-
 		if (sql_buffer.empty()) {
-			if (trimmed == "exit" || trimmed == "quit" || trimmed == "exit;" ||
-			    trimmed == "EXIT") {
+			if (command == "exit" || command == "quit" || command == "exit;" ||
+			    command == "quit;" || command == ".exit" || command == ".quit") {
 				break;
 			}
 
-			if (trimmed == "help" || repl_line_requests_help(trimmed)) {
+			if (command == "help" || command == ".help" || repl_line_requests_help(command)) {
+				save_history_command(hist_file, trimmed);
 				print_help(std::cout, prog);
 				continue;
 			}
 
-			if (sql_buffer.empty()) {
-				if (trimmed == "CLEAR;" || trimmed == "CLEAR" || trimmed == "clear" ||
-				    trimmed == "clear;") {
-					clear_screen();
+			if (command == "clear" || command == "clear;" || command == ".clear") {
+				save_history_command(hist_file, trimmed);
+				clear_screen();
+				continue;
+			}
+
+			if (command == ".tables") {
+				save_history_command(hist_file, trimmed);
+
+				auto                                  tables  = catalog.GetTableNames();
+				std::vector<std::string>              headers = {"Table Name"};
+				std::vector<std::vector<std::string>> rows;
+
+				for (const auto& table : tables) {
+					rows.push_back({table});
+				}
+
+				PrintTable(headers, rows);
+				continue;
+			}
+
+			if (command.rfind(".schema", 0) == 0) {
+				save_history_command(hist_file, trimmed);
+
+				std::istringstream schema_stream(trimmed);
+				std::string        dot_command;
+				std::string        table_name;
+
+				schema_stream >> dot_command >> table_name;
+
+				if (table_name.empty()) {
+					std::cerr << "Error: usage is .schema <table_name>\n";
 					continue;
 				}
+
+				try {
+					auto schema = catalog.GetTableSchema(table_name);
+
+					std::vector<std::string>              headers = {"Column Name", "Type", "Size"};
+					std::vector<std::vector<std::string>> rows;
+
+					for (const auto& col : schema->GetColumns()) {
+						rows.push_back({col.name, catalog::DataTypeToString(col.type),
+						                std::to_string(col.size)});
+					}
+
+					PrintTable(headers, rows);
+				} catch (const std::exception& e) {
+					std::cerr << "Catalog Error: " << e.what() << "\n";
+				}
+
+				continue;
 			}
 		}
 
@@ -271,37 +340,64 @@ int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::Query
 		if (sql_buffer.find(';') == std::string::npos)
 			continue;
 
+		std::string full_query = history_entry(sql_buffer);
+
+		if (!full_query.empty()) {
+			linenoiseHistoryAdd(full_query.c_str());
+			linenoiseHistorySave(hist_file.c_str());
+		}
+
 		try {
 			std::istringstream iss(sql_buffer);
 			commands = parse_commands(iss);
+
 			for (const auto& cmd : commands) {
 				print_command(cmd);
+
 				if (cmd.ast) {
 					try {
 						auto plan = planner.Plan(*cmd.ast);
+
 						if (plan->GetType() == planner::PlanNodeType::CREATE_TABLE) {
-							auto create_plan = static_cast<planner::CreateTablePlanNode*>(plan.get());
-							catalog.CreateTable(create_plan->GetTableName(), create_plan->GetColumns());
-							std::cout << "Table '" << create_plan->GetTableName() << "' created successfully.\n";
+							auto create_plan =
+							    static_cast<planner::CreateTablePlanNode*>(plan.get());
+
+							catalog.CreateTable(create_plan->GetTableName(),
+							                    create_plan->GetColumns());
+
+							std::cout << "Table '" << create_plan->GetTableName()
+							          << "' created successfully.\n";
 						} else if (plan->GetType() == planner::PlanNodeType::SHOW) {
 							auto show_plan = static_cast<planner::ShowPlanNode*>(plan.get());
+
 							if (show_plan->IsShowTables()) {
 								auto tables = catalog.GetTableNames();
-								std::vector<std::string> headers = {"Table Name"};
+
+								std::vector<std::string>              headers = {"Table Name"};
 								std::vector<std::vector<std::string>> rows;
-								for (const auto& t : tables) rows.push_back({t});
+
+								for (const auto& table : tables) {
+									rows.push_back({table});
+								}
+
 								PrintTable(headers, rows);
 							} else {
 								auto schema = catalog.GetTableSchema(show_plan->GetTableName());
+
 								std::vector<std::string> headers = {"Column Name", "Type", "Size"};
+
 								std::vector<std::vector<std::string>> rows;
+
 								for (const auto& col : schema->GetColumns()) {
-									rows.push_back({col.name, catalog::DataTypeToString(col.type), std::to_string(col.size)});
+									rows.push_back({col.name, catalog::DataTypeToString(col.type),
+									                std::to_string(col.size)});
 								}
+
 								PrintTable(headers, rows);
 							}
 						} else {
-							std::cout << "Planned execution for node type: " << static_cast<int>(plan->GetType()) << "\n";
+							std::cout << "Planned execution for node type: "
+							          << static_cast<int>(plan->GetType()) << "\n";
 						}
 					} catch (const std::exception& e) {
 						std::cerr << "Planner/Catalog Error: " << e.what() << "\n";
