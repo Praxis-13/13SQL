@@ -4,6 +4,55 @@
 
 namespace planner {
 
+static void ExtractPredicates(const AstNode* expr, std::vector<PredicateInfo>& predicates) {
+    if (!expr) return;
+    if (expr->kind == AstNodeKind::EXPR_BINARY_OP) {
+        const auto& binary_expr = ast_cast<AstBinaryExpr>(*expr);
+        if (binary_expr.op == SqlBinaryOp::OP_AND) {
+            ExtractPredicates(binary_expr.left.get(), predicates);
+            ExtractPredicates(binary_expr.right.get(), predicates);
+        } else {
+            PredicateInfo pred;
+            pred.op = binary_expr.op;
+            
+            if (binary_expr.left->kind == AstNodeKind::EXPR_IDENTIFIER && binary_expr.right->kind == AstNodeKind::EXPR_LITERAL) {
+                pred.column_name = ast_cast<AstIdentifier>(*binary_expr.left).name;
+                const auto& lit = ast_cast<AstLiteral>(*binary_expr.right);
+                pred.literal_value = lit.value;
+                pred.is_string_literal = (lit.tag == AstLiteral::Tag::STRING);
+                predicates.push_back(pred);
+            } else if (binary_expr.left->kind == AstNodeKind::NODE_COLUMN_REF && binary_expr.right->kind == AstNodeKind::EXPR_LITERAL) {
+                pred.column_name = ast_cast<AstColumnRef>(*binary_expr.left).column;
+                const auto& lit = ast_cast<AstLiteral>(*binary_expr.right);
+                pred.literal_value = lit.value;
+                pred.is_string_literal = (lit.tag == AstLiteral::Tag::STRING);
+                predicates.push_back(pred);
+            }
+            else if (binary_expr.right->kind == AstNodeKind::EXPR_IDENTIFIER && binary_expr.left->kind == AstNodeKind::EXPR_LITERAL) {
+                pred.column_name = ast_cast<AstIdentifier>(*binary_expr.right).name;
+                const auto& lit = ast_cast<AstLiteral>(*binary_expr.left);
+                pred.literal_value = lit.value;
+                pred.is_string_literal = (lit.tag == AstLiteral::Tag::STRING);
+                if (binary_expr.op == SqlBinaryOp::OP_LT) pred.op = SqlBinaryOp::OP_GT;
+                else if (binary_expr.op == SqlBinaryOp::OP_LE) pred.op = SqlBinaryOp::OP_GE;
+                else if (binary_expr.op == SqlBinaryOp::OP_GT) pred.op = SqlBinaryOp::OP_LT;
+                else if (binary_expr.op == SqlBinaryOp::OP_GE) pred.op = SqlBinaryOp::OP_LE;
+                predicates.push_back(pred);
+            } else if (binary_expr.right->kind == AstNodeKind::NODE_COLUMN_REF && binary_expr.left->kind == AstNodeKind::EXPR_LITERAL) {
+                pred.column_name = ast_cast<AstColumnRef>(*binary_expr.right).column;
+                const auto& lit = ast_cast<AstLiteral>(*binary_expr.left);
+                pred.literal_value = lit.value;
+                pred.is_string_literal = (lit.tag == AstLiteral::Tag::STRING);
+                if (binary_expr.op == SqlBinaryOp::OP_LT) pred.op = SqlBinaryOp::OP_GT;
+                else if (binary_expr.op == SqlBinaryOp::OP_LE) pred.op = SqlBinaryOp::OP_GE;
+                else if (binary_expr.op == SqlBinaryOp::OP_GT) pred.op = SqlBinaryOp::OP_LT;
+                else if (binary_expr.op == SqlBinaryOp::OP_GE) pred.op = SqlBinaryOp::OP_LE;
+                predicates.push_back(pred);
+            }
+        }
+    }
+}
+
 std::unique_ptr<AbstractPlanNode> QueryPlanner::Plan(const AstNode& ast) {
     switch (ast.kind) {
         case AstNodeKind::STMT_SELECT:
@@ -32,6 +81,12 @@ std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanSelect(const AstSelectStmt& 
     // 2. Schema Resolution & Plan Generation
     // Base node is a sequential scan
     auto scan_node = std::make_unique<SeqScanPlanNode>(table_schema, table_name);
+
+    if (stmt.where_clause) {
+        std::vector<PredicateInfo> predicates;
+        ExtractPredicates(stmt.where_clause.get(), predicates);
+        scan_node->SetPredicates(std::move(predicates));
+    }
 
     // If it's SELECT *, project all columns
     std::vector<catalog::ColumnDef> project_columns;
