@@ -127,10 +127,18 @@ struct ColumnValue {
 		VarChar VARCHAR;
 	} value;
 
-	ColumnValue(int value);
-	ColumnValue(double value);
-	ColumnValue(bool value);
-	ColumnValue(const VarChar& value);
+	ColumnValue(int value) : type(DATA_TYPE::INT32) {
+		this->value.INT32 = value;
+	}
+	ColumnValue(double value) : type(DATA_TYPE::FLOAT64) {
+		this->value.FLOAT64 = value;
+	}
+	ColumnValue(bool value) : type(DATA_TYPE::BOOL) {
+		this->value.BOOL = value;
+	}
+	ColumnValue(const VarChar& value) : type(DATA_TYPE::VARCHAR) {
+		this->value.VARCHAR = value;
+	}
 };
 
 /*

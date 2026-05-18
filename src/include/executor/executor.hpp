@@ -31,7 +31,16 @@ namespace executar
 		vector<vector<ColumnValue>>    rows;
 
 		QueryResult() = default;
-		~QueryResult();
+		~QueryResult() {
+			for (auto& r : rows) {
+				for (auto& val : r) {
+					if (val.type == DATA_TYPE::VARCHAR && val.value.VARCHAR.str) {
+						delete[] val.value.VARCHAR.str;
+						val.value.VARCHAR.str = nullptr;
+					}
+				}
+			}
+		}
 		QueryResult(QueryResult&&) = default;
 		QueryResult& operator=(QueryResult&&) = default;
 		QueryResult(const QueryResult&) = delete;

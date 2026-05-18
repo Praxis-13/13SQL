@@ -3,16 +3,6 @@
 #include "storage/pager/pager.hpp"
 
 namespace executar {
-QueryResult::~QueryResult() {
-	for (auto& r : rows) {
-		for (auto& val : r)
-			if (val.type == DATA_TYPE::VARCHAR && val.value.VARCHAR.str) {
-				delete[] val.value.VARCHAR.str;
-				val.value.VARCHAR.str = nullptr;
-			}
-	}
-}
-
 Executor::Executor(catalog::Catalog* catalog, const string& data_dir)
     : catalog_(catalog), data_dir_(data_dir) {}
 
