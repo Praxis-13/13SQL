@@ -28,6 +28,7 @@ public:
      * Retrieves a list of all table names in the catalog.
      */
     virtual std::vector<std::string> GetTableNames() const = 0;
+    virtual void CreateTable(const std::string& table_name, const std::vector<ColumnDef>& columns)= 0;
 };
 
 /**

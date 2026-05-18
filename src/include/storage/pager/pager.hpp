@@ -15,7 +15,8 @@
 
 using namespace std;
 
-namespace pager {
+namespace pager
+{
 	class Pager
 	{
 		public:

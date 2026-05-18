@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <cstring>
+#include "storage/pager/pager.hpp"
+
 
 #define PAGE_SIZE 0x1000   // Fixed page size (4KB)
 #define OFFSET_MASK 0x7FFF // Lower 15 bits = offset
