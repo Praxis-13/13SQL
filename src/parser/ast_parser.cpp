@@ -176,10 +176,54 @@ static AstNodePtr parse_literal(TokenCursor& cur) {
  * MVP statement parsers
  * =========================================================================== */
 
+static AstNodePtr parse_primary_expr(TokenCursor& cur) {
+	int line = cur.line;
+	if (cur.peek_type() == TOKEN_IDENTIFIER) {
+		std::string name = cur.expect_identifier();
+		return std::make_unique<AstIdentifier>(name, line);
+	} else if (cur.is_literal()) {
+		return parse_literal(cur);
+	}
+	throw SqlError(SQL_ERROR_SYNTAX, line, "Expected an identifier or literal in expression.");
+}
+
+static SqlBinaryOp get_binary_op(const std::string& op_str) {
+	if (op_str == "=") return OP_EQ;
+	if (op_str == "<>" || op_str == "!=") return OP_NE;
+	if (op_str == "<") return OP_LT;
+	if (op_str == "<=") return OP_LE;
+	if (op_str == ">") return OP_GT;
+	if (op_str == ">=") return OP_GE;
+	throw std::runtime_error("Unknown operator: " + op_str);
+}
+
+static AstNodePtr parse_expr(TokenCursor& cur) {
+	int line = cur.line;
+	auto left = parse_primary_expr(cur);
+
+	if (cur.peek_type() == TOKEN_SYMBOL) {
+		std::string op_str = cur.peek_value();
+		if (op_str == "=" || op_str == "<" || op_str == "<=" || op_str == ">" || op_str == ">=" || op_str == "<>" || op_str == "!=") {
+			cur.consume();
+			auto right = parse_primary_expr(cur);
+			auto bin = std::make_unique<AstBinaryExpr>(get_binary_op(op_str), std::move(left), std::move(right), line);
+			
+			// Handle potentially chained AND operator
+			if (cur.is_keyword(SQL::Keywords::AND)) {
+				cur.consume();
+				auto rest = parse_expr(cur);
+				return std::make_unique<AstBinaryExpr>(OP_AND, std::move(bin), std::move(rest), line);
+			}
+			return bin;
+		}
+	}
+	return left;
+}
+
 /* ---------------------------------------------------------------------------
- * SELECT * FROM name ;
+ * SELECT * FROM name [WHERE …] ;
  *
- * MVP: only SELECT * (no column list, no WHERE, no JOIN, no ORDER BY).
+ * MVP: only SELECT * (no column list, JOIN, no ORDER BY).
  * -------------------------------------------------------------------------*/
 static AstNodePtr parse_select_stmt(TokenCursor& cur) {
 	int line = cur.line;
@@ -203,6 +247,11 @@ static AstNodePtr parse_select_stmt(TokenCursor& cur) {
 	cur.expect_keyword(SQL::Keywords::FROM);
 	std::string table = cur.expect_identifier();
 	node->from = std::make_unique<AstTableRef>(table, "", line);
+
+	/* WHERE ... (optional) */
+	if (cur.try_keyword(SQL::Keywords::WHERE)) {
+		node->where_clause = parse_expr(cur);
+	}
 
 	/* ; */
 	cur.expect_symbol(';');
