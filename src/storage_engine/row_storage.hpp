@@ -130,7 +130,7 @@ struct ColumnValue {
 	ColumnValue(int value);
 	ColumnValue(double value);
 	ColumnValue(bool value);
-	ColumnValue(VarChar& value);
+	ColumnValue(const VarChar& value);
 };
 
 /*
@@ -170,4 +170,5 @@ void serializeRow(Schema& schema, std::vector<ColumnValue>& values, Row& free_ro
  * - Caller is responsible for freeing VARCHAR memory
  */
 std::vector<ColumnValue> deserializeRow(Schema& shema, Row& valid_row);
+
 #endif

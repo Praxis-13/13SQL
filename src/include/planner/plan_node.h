@@ -2,144 +2,174 @@
 #define PLAN_NODE_H
 
 #include "../catalog/schema.h"
+#include "../../parser/sql_defs.h"
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace planner {
+using namespace std;
 
-enum class PlanNodeType { SEQ_SCAN, PROJECT, INSERT, CREATE_TABLE, SHOW };
+namespace planner
+{
+	enum class PlanNodeType 
+	{
+		SEQ_SCAN, PROJECT, INSERT, CREATE_TABLE, SHOW
+	};
 
-/**
- * Abstract base class for all physical plan nodes.
- */
-class AbstractPlanNode {
-  protected:
-	PlanNodeType                                   type_;
-	std::vector<std::unique_ptr<AbstractPlanNode>> children_;
-	const catalog::Schema*                         output_schema_;
+	/*
+	* PredicateInfo: represents a single WHERE condition (column OP literal).
+	* The executor uses this to filter rows during table scans.
+	*/
+	struct PredicateInfo {
+		string  column_name;      // column to compare against
+		SqlBinaryOp  op;               // =, !=, <, >, <=, >=
+		string  literal_value;    // the literal as a string
+		bool         is_string_literal; // true if original literal was a string
+	};
 
-  public:
-	AbstractPlanNode(PlanNodeType type, const catalog::Schema* output_schema)
-	    : type_(type), output_schema_(output_schema) {}
+	/**
+	 * Abstract base class for all physical plan nodes.
+	 */
+	class AbstractPlanNode {
+		protected:
+			PlanNodeType                                   type_;
+			std::vector<std::unique_ptr<AbstractPlanNode>> children_;
+			const catalog::Schema*                         output_schema_;
 
-	virtual ~AbstractPlanNode() = default;
+		public:
+			AbstractPlanNode(PlanNodeType type, const catalog::Schema* output_schema)
+				: type_(type), output_schema_(output_schema) {}
 
-	PlanNodeType GetType() const {
-		return type_;
-	}
-	const catalog::Schema* GetOutputSchema() const {
-		return output_schema_;
-	}
+			virtual ~AbstractPlanNode() = default;
 
-	const AbstractPlanNode* GetChildAt(size_t index) const {
-		if (index < children_.size()) {
-			return children_[index].get();
+			PlanNodeType GetType() const {
+				return type_;
+			}
+			const catalog::Schema* GetOutputSchema() const {
+				return output_schema_;
+			}
+
+			const AbstractPlanNode* GetChildAt(size_t index) const {
+				if (index < children_.size()) {
+					return children_[index].get();
+				}
+				return nullptr;
+			}
+
+			void AddChild(unique_ptr<AbstractPlanNode> child) {
+				children_.push_back(std::move(child));
+			}
+	};
+
+	/**
+	 * Sequential Scan Node: Scans every row in a table.
+	 */
+	class SeqScanPlanNode : public AbstractPlanNode {
+	private:
+		std::string           table_name_;
+		std::vector<PredicateInfo> predicates_;
+
+	public:
+		SeqScanPlanNode(const catalog::Schema* output_schema, string table_name)
+			: AbstractPlanNode(PlanNodeType::SEQ_SCAN, output_schema),
+			table_name_(std::move(table_name)) {}
+
+		const std::string& GetTableName() const {
+			return table_name_;
 		}
-		return nullptr;
-	}
 
-	void AddChild(std::unique_ptr<AbstractPlanNode> child) {
-		children_.push_back(std::move(child));
-	}
-};
+		void SetPredicates(std::vector<PredicateInfo> predicates) {
+			predicates_ = std::move(predicates);
+		}
 
-/**
- * Sequential Scan Node: Scans every row in a table.
- */
-class SeqScanPlanNode : public AbstractPlanNode {
-  private:
-	std::string table_name_;
+		const vector<PredicateInfo>& GetPredicates() const {
+			return predicates_;
+		}
 
-  public:
-	SeqScanPlanNode(const catalog::Schema* output_schema, std::string table_name)
-	    : AbstractPlanNode(PlanNodeType::SEQ_SCAN, output_schema),
-	      table_name_(std::move(table_name)) {}
+		bool HasPredicates() const {
+			return !predicates_.empty();
+		}
+	};
 
-	const std::string& GetTableName() const {
-		return table_name_;
-	}
-};
+	/**
+	 * Projection Node: Extracts specific byte-ranges (columns) from a row.
+	 * Currently, we can represent the projected columns as a list of byte offsets and sizes,
+	 * or simply rely on the output schema of the Project node to define what to extract.
+	 * For simplicity, we keep the physical column definitions (offset, size) in a vector.
+	 */
+	class ProjectPlanNode : public AbstractPlanNode {
+	private:
+		// Physical columns to extract from the child's output row
+		vector<catalog::ColumnDef> project_columns_;
 
-/**
- * Projection Node: Extracts specific byte-ranges (columns) from a row.
- * Currently, we can represent the projected columns as a list of byte offsets and sizes,
- * or simply rely on the output schema of the Project node to define what to extract.
- * For simplicity, we keep the physical column definitions (offset, size) in a vector.
- */
-class ProjectPlanNode : public AbstractPlanNode {
-  private:
-	// Physical columns to extract from the child's output row
-	std::vector<catalog::ColumnDef> project_columns_;
+	public:
+		ProjectPlanNode(const catalog::Schema*          output_schema,
+						std::vector<catalog::ColumnDef> project_columns)
+			: AbstractPlanNode(PlanNodeType::PROJECT, output_schema),
+			project_columns_(std::move(project_columns)) {}
 
-  public:
-	ProjectPlanNode(const catalog::Schema*          output_schema,
-	                std::vector<catalog::ColumnDef> project_columns)
-	    : AbstractPlanNode(PlanNodeType::PROJECT, output_schema),
-	      project_columns_(std::move(project_columns)) {}
+		const std::vector<catalog::ColumnDef>& GetProjectColumns() const {
+			return project_columns_;
+		}
+	};
 
-	const std::vector<catalog::ColumnDef>& GetProjectColumns() const {
-		return project_columns_;
-	}
-};
+	/**
+	 * Insert Node: Inserts raw byte values into a table.
+	 */
+	class InsertPlanNode : public AbstractPlanNode {
+	private:
+		std::string table_name_;
+		std::vector<std::vector<std::string>>
+			raw_values_; // Simplified: string representation of values to insert
 
-/**
- * Insert Node: Inserts raw byte values into a table.
- */
-class InsertPlanNode : public AbstractPlanNode {
-  private:
-	std::string table_name_;
-	std::vector<std::vector<std::string>>
-	    raw_values_; // Simplified: string representation of values to insert
+	public:
+		InsertPlanNode(const catalog::Schema* output_schema, std::string table_name,
+					std::vector<std::vector<std::string>> raw_values)
+			: AbstractPlanNode(PlanNodeType::INSERT, output_schema), table_name_(std::move(table_name)),
+			raw_values_(std::move(raw_values)) {}
 
-  public:
-	InsertPlanNode(const catalog::Schema* output_schema, std::string table_name,
-	               std::vector<std::vector<std::string>> raw_values)
-	    : AbstractPlanNode(PlanNodeType::INSERT, output_schema), table_name_(std::move(table_name)),
-	      raw_values_(std::move(raw_values)) {}
+		const std::string& GetTableName() const {
+			return table_name_;
+		}
+		const std::vector<std::vector<std::string>>& GetRawValues() const {
+			return raw_values_;
+		}
+	};
 
-	const std::string& GetTableName() const {
-		return table_name_;
-	}
-	const std::vector<std::vector<std::string>>& GetRawValues() const {
-		return raw_values_;
-	}
-};
+	/**
+	 * Create Table Node: Creates a new table and registers its schema in the catalog.
+	 */
+	class CreateTablePlanNode : public AbstractPlanNode {
+	private:
+		std::string table_name_;
+		std::vector<catalog::ColumnDef> columns_;
 
-/**
- * Create Table Node: Creates a new table and registers its schema in the catalog.
- */
-class CreateTablePlanNode : public AbstractPlanNode {
-  private:
-	std::string table_name_;
-	std::vector<catalog::ColumnDef> columns_;
+	public:
+		CreateTablePlanNode(std::string table_name, std::vector<catalog::ColumnDef> columns)
+			: AbstractPlanNode(PlanNodeType::CREATE_TABLE, nullptr),
+			table_name_(std::move(table_name)), columns_(std::move(columns)) {}
 
-  public:
-	CreateTablePlanNode(std::string table_name, std::vector<catalog::ColumnDef> columns)
-	    : AbstractPlanNode(PlanNodeType::CREATE_TABLE, nullptr),
-	      table_name_(std::move(table_name)), columns_(std::move(columns)) {}
+		const std::string& GetTableName() const { return table_name_; }
+		const std::vector<catalog::ColumnDef>& GetColumns() const { return columns_; }
+	};
 
-	const std::string& GetTableName() const { return table_name_; }
-	const std::vector<catalog::ColumnDef>& GetColumns() const { return columns_; }
-};
+	/**
+	 * Show Node: Retrieves metadata about tables or columns.
+	 */
+	class ShowPlanNode : public AbstractPlanNode {
+	private:
+		bool show_tables_;
+		std::string table_name_;
 
-/**
- * Show Node: Retrieves metadata about tables or columns.
- */
-class ShowPlanNode : public AbstractPlanNode {
-  private:
-	bool show_tables_;
-	std::string table_name_;
+	public:
+		ShowPlanNode(bool show_tables, std::string table_name = "")
+			: AbstractPlanNode(PlanNodeType::SHOW, nullptr),
+			show_tables_(show_tables), table_name_(std::move(table_name)) {}
 
-  public:
-	ShowPlanNode(bool show_tables, std::string table_name = "")
-	    : AbstractPlanNode(PlanNodeType::SHOW, nullptr),
-	      show_tables_(show_tables), table_name_(std::move(table_name)) {}
-
-	bool IsShowTables() const { return show_tables_; }
-	const std::string& GetTableName() const { return table_name_; }
-};
+		bool IsShowTables() const { return show_tables_; }
+		const std::string& GetTableName() const { return table_name_; }
+	};
 
 } // namespace planner
 

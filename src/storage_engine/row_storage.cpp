@@ -19,7 +19,7 @@ ColumnValue::ColumnValue(bool value) {
 	this->type       = DATA_TYPE::BOOL;
 	this->value.BOOL = value;
 };
-ColumnValue::ColumnValue(VarChar& value) {
+ColumnValue::ColumnValue(const VarChar& value) {
 	this->type          = DATA_TYPE::VARCHAR;
 	this->value.VARCHAR = value;
 };
