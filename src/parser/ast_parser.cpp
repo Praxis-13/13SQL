@@ -232,15 +232,22 @@ static AstNodePtr parse_select_stmt(TokenCursor& cur) {
 	/* SELECT */
 	cur.expect_keyword(SQL::Keywords::SELECT);
 
-	/* * — the only projection form supported in the MVP */
 	if (cur.is_symbol('*')) {
 		cur.consume();
 		node->select_all = true;
 		node->columns.push_back(
 		    std::make_unique<AstSelectCol>(std::make_unique<AstStar>(line), "", line));
 	} else {
-		throw SqlError(SQL_ERROR_UNSUPPORTED, line,
-		               "MVP only supports SELECT * (column lists not yet implemented).");
+		node->select_all = false;
+		while (true) {
+			int col_line = cur.line;
+			std::string col_name = cur.expect_identifier();
+			node->columns.push_back(
+			    std::make_unique<AstSelectCol>(std::make_unique<AstIdentifier>(col_name, col_line), "", col_line));
+			if (!cur.try_symbol(',')) {
+				break;
+			}
+		}
 	}
 
 	/* FROM table_name */

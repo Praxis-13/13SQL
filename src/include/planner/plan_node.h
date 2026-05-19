@@ -109,6 +109,10 @@ namespace planner
 			: AbstractPlanNode(PlanNodeType::PROJECT, output_schema),
 			project_columns_(std::move(project_columns)) {}
 
+		~ProjectPlanNode() override {
+			delete output_schema_;
+		}
+
 		const std::vector<catalog::ColumnDef>& GetProjectColumns() const {
 			return project_columns_;
 		}

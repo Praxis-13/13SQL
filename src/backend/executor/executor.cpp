@@ -2,6 +2,7 @@
 #include "storage/pager/pager.hpp"
 
 namespace executar {
+
 	QueryResult::~QueryResult() {
 		for (auto& r : rows) {
 			for (auto& val : r)

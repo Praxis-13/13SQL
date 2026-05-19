@@ -1,3 +1,0 @@
-id INT32 4
-name VARCHAR 255
-active BOOLEAN 1

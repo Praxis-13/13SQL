@@ -7,23 +7,6 @@
 #include <stdexcept>
 #include <vector>
 
-ColumnValue::ColumnValue(int value) {
-	this->type        = DATA_TYPE::INT32;
-	this->value.INT32 = value;
-};
-ColumnValue::ColumnValue(double value) {
-	this->type          = DATA_TYPE::FLOAT64;
-	this->value.FLOAT64 = value;
-};
-ColumnValue::ColumnValue(bool value) {
-	this->type       = DATA_TYPE::BOOL;
-	this->value.BOOL = value;
-};
-ColumnValue::ColumnValue(const VarChar& value) {
-	this->type          = DATA_TYPE::VARCHAR;
-	this->value.VARCHAR = value;
-};
-
 uint32_t calcValuesSize(const std::vector<ColumnValue>& values) {
 
 	uint32_t totalSize = 0;
