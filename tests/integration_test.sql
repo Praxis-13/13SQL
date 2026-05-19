@@ -7,3 +7,6 @@ INSERT INTO users VALUES (3, 'Charlie', 'true');
 SELECT * FROM users;
 SELECT * FROM users WHERE id = 2;
 SELECT * FROM users WHERE active = 'true';
+SELECT name FROM users;
+SELECT id, active FROM users;
+SELECT name, id FROM users WHERE active = 'true';
