@@ -1,54 +1,12 @@
 #include "executor/executor.hpp"
-
+#include "page_ops.hpp"
 #include "storage/pager/pager.hpp"
+
+#include <cstdio>
 
 namespace executar {
 Executor::Executor(catalog::Catalog* catalog, const string& data_dir)
     : catalog_(catalog), data_dir_(data_dir) {}
-
-static uint32_t GetRowSerializedSize(const vector<ColumnValue>& values) {
-	uint32_t total = 0;
-	for (const auto& val : values) {
-		if (val.type == DATA_TYPE::VARCHAR) {
-			total += val.value.VARCHAR.size + sizeof(uint16_t);
-		} else {
-			switch (val.type) {
-			case DATA_TYPE::INT32:
-				total += 4;
-				break;
-			case DATA_TYPE::FLOAT64:
-				total += 8;
-				break;
-			case DATA_TYPE::BOOL:
-				total += 1;
-				break;
-			default:
-				throw runtime_error("Unknown type in size calculation");
-			}
-		}
-	}
-	return total;
-}
-
-static void ManualInsertRow(uint8_t* pagePtr, uint8_t* rowPtr, uint32_t size) {
-	PageHeader* header         = reinterpret_cast<PageHeader*>(pagePtr);
-	uint32_t    spaceNeeded    = size + sizeof(Slot);
-	uint32_t    spaceAvailable = header->data_free_start_offset - header->slot_end_offset;
-	if (spaceAvailable < spaceNeeded) {
-		throw std::runtime_error("Page is full");
-	}
-	Slot* newSlot          = reinterpret_cast<Slot*>(pagePtr + header->slot_end_offset);
-	newSlot->size          = size;
-	uint16_t offset        = header->data_free_start_offset - size;
-	newSlot->offsetAndFlag = (offset & OFFSET_MASK) | FLAG_MASK;
-
-	// Copy row data
-	memcpy(pagePtr + offset, rowPtr, size);
-
-	// Update header
-	header->data_free_start_offset -= size;
-	header->slot_end_offset += sizeof(Slot);
-}
 
 QueryResult Executor::Execute(planner::AbstractPlanNode* plan) {
 	switch (plan->GetType()) {
@@ -56,6 +14,10 @@ QueryResult Executor::Execute(planner::AbstractPlanNode* plan) {
 		return ExecuteProject(static_cast<planner::ProjectPlanNode*>(plan));
 	case planner::PlanNodeType::INSERT:
 		return ExecuteInsert(static_cast<planner::InsertPlanNode*>(plan));
+	case planner::PlanNodeType::CREATE_TABLE:
+		return ExecuteCreateTable(static_cast<planner::CreateTablePlanNode*>(plan));
+	case planner::PlanNodeType::SHOW:
+		return ExecuteShow(static_cast<planner::ShowPlanNode*>(plan));
 	default:
 		throw runtime_error("Unknown/unsupported plan node type: " +
 		                    to_string(static_cast<int>(plan->GetType())));
@@ -82,9 +44,10 @@ QueryResult Executor::ExecuteSeqScan(planner::SeqScanPlanNode*         scan_node
 		result.column_names.push_back(col.name);
 	}
 
-	string                 table_name   = scan_node->GetTableName();
-	const catalog::Schema* table_schema = catalog_->GetTableSchema(table_name);
-	pager::Pager&          pager        = GetTablePager(table_name);
+	string                 table_name     = scan_node->GetTableName();
+	const catalog::Schema* table_schema   = catalog_->GetTableSchema(table_name);
+	Schema                 storage_schema = BuildStorageSchema(table_schema);
+	pager::Pager&          pager          = GetTablePager(table_name);
 
 	uint32_t num_pages = pager.page_count();
 	uint8_t  buffer[PAGE_SIZE];
@@ -96,7 +59,7 @@ QueryResult Executor::ExecuteSeqScan(planner::SeqScanPlanNode*         scan_node
 		}
 
 		PageHeader* header = reinterpret_cast<PageHeader*>(buffer);
-		if (header->magic != 0x13514C) {
+		if (header->magic != PAGE_MAGIC) {
 			continue;
 		}
 
@@ -111,20 +74,13 @@ QueryResult Executor::ExecuteSeqScan(planner::SeqScanPlanNode*         scan_node
 				row_view.row_ptr  = buffer + offset;
 				row_view.row_size = slot.size;
 
-				Schema                   storage_schema = BuildStorageSchema(table_schema);
 				std::vector<ColumnValue> deserialized_values =
 				    deserializeRow(storage_schema, row_view);
 
 				// Evaluate predicates (Selection)
 				if (scan_node->HasPredicates()) {
 					if (!EvaluatePredicate(deserialized_values, table_schema, scan_node)) {
-						// Free deserialized values VARCHAR strings
-						for (auto& val : deserialized_values) {
-							if (val.type == DATA_TYPE::VARCHAR && val.value.VARCHAR.str) {
-								delete[] val.value.VARCHAR.str;
-								val.value.VARCHAR.str = nullptr;
-							}
-						}
+						FreeValues(deserialized_values);
 						continue;
 					}
 				}
@@ -158,15 +114,8 @@ QueryResult Executor::ExecuteSeqScan(planner::SeqScanPlanNode*         scan_node
 					}
 				}
 
-				// Free deserialized values VARCHAR strings
-				for (auto& val : deserialized_values) {
-					if (val.type == DATA_TYPE::VARCHAR && val.value.VARCHAR.str) {
-						delete[] val.value.VARCHAR.str;
-						val.value.VARCHAR.str = nullptr;
-					}
-				}
-
-				result.rows.push_back(projected_row);
+				FreeValues(deserialized_values);
+				result.rows.push_back(std::move(projected_row));
 			}
 		}
 	}
@@ -182,6 +131,8 @@ QueryResult Executor::ExecuteInsert(planner::InsertPlanNode* plan) {
 
 	const auto& columns        = table_schema->GetColumns();
 	Schema      storage_schema = BuildStorageSchema(table_schema);
+
+	int row_count = 0;
 
 	for (const auto& row_strings : plan->GetRawValues()) {
 		if (row_strings.size() != columns.size()) {
@@ -202,14 +153,7 @@ QueryResult Executor::ExecuteInsert(planner::InsertPlanNode* plan) {
 		free_row.row_size = size;
 
 		serializeRow(storage_schema, row_values, free_row);
-
-		// Free converted values VARCHAR strings
-		for (auto& val : row_values) {
-			if (val.type == DATA_TYPE::VARCHAR && val.value.VARCHAR.str) {
-				delete[] val.value.VARCHAR.str;
-				val.value.VARCHAR.str = nullptr;
-			}
-		}
+		FreeValues(row_values);
 
 		string   err;
 		bool     inserted   = false;
@@ -222,12 +166,11 @@ QueryResult Executor::ExecuteInsert(planner::InsertPlanNode* plan) {
 				throw runtime_error("Failed to read last page: " + err);
 			}
 
-			PageHeader* header          = reinterpret_cast<PageHeader*>(page_buffer);
-			uint32_t    space_needed    = size + sizeof(Slot);
-			uint32_t    space_available = header->data_free_start_offset - header->slot_end_offset;
+			uint32_t space_needed    = size + sizeof(Slot);
+			uint32_t space_available = GetPageFreeSpace(page_buffer);
 
 			if (space_available >= space_needed) {
-				ManualInsertRow(page_buffer, row_buffer, size);
+				InsertRowIntoPage(page_buffer, row_buffer, size);
 				if (!pager.write_page(last_page_id, page_buffer, &err)) {
 					throw runtime_error("Failed to write page: " + err);
 				}
@@ -242,37 +185,73 @@ QueryResult Executor::ExecuteInsert(planner::InsertPlanNode* plan) {
 			}
 
 			uint8_t page_buffer[PAGE_SIZE];
-			memset(page_buffer, 0, PAGE_SIZE);
-
-			PageHeader header;
-			header.magic                  = 0x13514C;
-			header.header_version         = 1;
-			header.flags                  = 0;
-			header.page_id                = new_page_id;
-			header.table_id               = 0;
-			header.slot_end_offset        = sizeof(PageHeader);
-			header.data_free_start_offset = PAGE_SIZE;
-
-			memcpy(page_buffer, &header, sizeof(PageHeader));
-			ManualInsertRow(page_buffer, row_buffer, size);
+			InitPageHeader(page_buffer, new_page_id);
+			InsertRowIntoPage(page_buffer, row_buffer, size);
 
 			if (!pager.write_page(new_page_id, page_buffer, &err)) {
 				throw runtime_error("Failed to write new page: " + err);
 			}
 		}
+
+		++row_count;
 	}
 
+	result.column_names = {"rows_inserted"};
+	std::vector<ColumnValue> row;
+	row.emplace_back(row_count);
+	result.rows.push_back(std::move(row));
 	return result;
 }
 
 QueryResult Executor::ExecuteCreateTable(planner::CreateTablePlanNode* plan) {
-	(void)plan;
-	throw runtime_error("CREATE TABLE not implemented in executor");
+	catalog_->CreateTable(plan->GetTableName(), plan->GetColumns());
+
+	QueryResult result;
+	result.column_names = {"success"};
+	char* msg = new char[64];
+	int len = std::snprintf(msg, 64, "table '%s' created", plan->GetTableName().c_str());
+	std::vector<ColumnValue> row;
+	row.emplace_back(VarChar{msg, static_cast<uint16_t>(len)});
+	result.rows.push_back(std::move(row));
+	return result;
 }
 
 QueryResult Executor::ExecuteShow(planner::ShowPlanNode* plan) {
-	(void)plan;
-	throw runtime_error("SHOW not implemented in executor");
+	QueryResult result;
+
+	if (plan->IsShowTables()) {
+		result.column_names = {"Table Name"};
+		auto tables = catalog_->GetTableNames();
+		for (const auto& t : tables) {
+			char* name = new char[t.size() + 1];
+			std::memcpy(name, t.c_str(), t.size() + 1);
+			std::vector<ColumnValue> row;
+			row.emplace_back(VarChar{name, static_cast<uint16_t>(t.size())});
+			result.rows.push_back(std::move(row));
+		}
+	} else {
+		result.column_names = {"Column Name", "Type", "Size"};
+		auto schema = catalog_->GetTableSchema(plan->GetTableName());
+		for (const auto& col : schema->GetColumns()) {
+			std::string type_str = catalog::DataTypeToString(col.type);
+			std::string size_str = std::to_string(col.size);
+
+			char* cname = new char[col.name.size() + 1];
+			std::memcpy(cname, col.name.c_str(), col.name.size() + 1);
+			char* tname = new char[type_str.size() + 1];
+			std::memcpy(tname, type_str.c_str(), type_str.size() + 1);
+			char* sname = new char[size_str.size() + 1];
+			std::memcpy(sname, size_str.c_str(), size_str.size() + 1);
+
+			std::vector<ColumnValue> row;
+			row.emplace_back(VarChar{cname, static_cast<uint16_t>(col.name.size())});
+			row.emplace_back(VarChar{tname, static_cast<uint16_t>(type_str.size())});
+			row.emplace_back(VarChar{sname, static_cast<uint16_t>(size_str.size())});
+			result.rows.push_back(std::move(row));
+		}
+	}
+
+	return result;
 }
 
 Schema Executor::BuildStorageSchema(const catalog::Schema* cat_schema) {

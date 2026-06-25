@@ -9,6 +9,8 @@
 #include "include/catalog/catalog.h"
 #include "planner/query_planner.h"
 #include "executor/executor.hpp"
+#include "executor/portal.hpp"
+#include "executor/query_renderer.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -241,38 +243,17 @@ static void save_history_command(const std::string& hist_file, const std::string
 	}
 }
 
-static void ExecutePlan(catalog::DiskCatalog& catalog, planner::AbstractPlanNode* plan) {
-	executar::Executor executor(&catalog, "./data");
-	if (plan->GetType() == planner::PlanNodeType::INSERT) {
-		auto result = executor.Execute(plan);
-		(void)result;
-		std::cout << "INSERT 0 1\n";
-	} else if (plan->GetType() == planner::PlanNodeType::PROJECT) {
-		auto result = executor.Execute(plan);
-		
-		std::vector<std::vector<std::string>> string_rows;
-		for (const auto& row : result.rows) {
-			std::vector<std::string> string_row;
-			for (const auto& val : row) {
-				if (val.type == DATA_TYPE::INT32) {
-					string_row.push_back(std::to_string(val.value.INT32));
-				} else if (val.type == DATA_TYPE::BOOL) {
-					string_row.push_back(val.value.BOOL ? "true" : "false");
-				} else if (val.type == DATA_TYPE::VARCHAR) {
-					string_row.push_back(std::string(val.value.VARCHAR.str, val.value.VARCHAR.size));
-				} else if (val.type == DATA_TYPE::FLOAT64) {
-					string_row.push_back(std::to_string(val.value.FLOAT64));
-				}
-			}
-			string_rows.push_back(string_row);
-		}
-		PrintTable(result.column_names, string_rows);
-	} else {
-		throw std::runtime_error("Unsupported plan type for executor");
-	}
+static void ExecutePlan(executar::Executor& executor,
+                        std::unique_ptr<planner::AbstractPlanNode> plan) {
+	portal::Portal portal;
+	portal.Start(std::move(plan));
+	executar::QueryResult result;
+	portal.Run(executor, result);
+	QueryRenderer::render(result);
 }
 
-int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::QueryPlanner& planner) {
+int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::QueryPlanner& planner,
+                 executar::Executor& executor) {
 	std::cout << "13DB: Release 0.0.1 - Development" << std::endl;
 	std::cout << "MVP Database\n" << std::endl;
 	std::cout << "Type \".help\" for usage, \".exit\" to quit\n" << std::endl;
@@ -390,50 +371,7 @@ int command_loop(const char* prog, catalog::DiskCatalog& catalog, planner::Query
 				if (cmd.ast) {
 					try {
 						auto plan = planner.Plan(*cmd.ast);
-
-						if (plan->GetType() == planner::PlanNodeType::CREATE_TABLE) {
-							auto create_plan =
-							    static_cast<planner::CreateTablePlanNode*>(plan.get());
-
-							catalog.CreateTable(create_plan->GetTableName(),
-							                    create_plan->GetColumns());
-
-							std::cout << "Table '" << create_plan->GetTableName()
-							          << "' created successfully.\n";
-						} else if (plan->GetType() == planner::PlanNodeType::SHOW) {
-							auto show_plan = static_cast<planner::ShowPlanNode*>(plan.get());
-
-							if (show_plan->IsShowTables()) {
-								auto tables = catalog.GetTableNames();
-
-								std::vector<std::string>              headers = {"Table Name"};
-								std::vector<std::vector<std::string>> rows;
-
-								for (const auto& table : tables) {
-									rows.push_back({table});
-								}
-
-								PrintTable(headers, rows);
-							} else {
-								auto schema = catalog.GetTableSchema(show_plan->GetTableName());
-
-								std::vector<std::string> headers = {"Column Name", "Type", "Size"};
-
-								std::vector<std::vector<std::string>> rows;
-
-								for (const auto& col : schema->GetColumns()) {
-									rows.push_back({col.name, catalog::DataTypeToString(col.type),
-									                std::to_string(col.size)});
-								}
-
-								PrintTable(headers, rows);
-							}
-						} else if (plan->GetType() == planner::PlanNodeType::INSERT || plan->GetType() == planner::PlanNodeType::PROJECT) {
-							ExecutePlan(catalog, plan.get());
-						} else {
-							std::cout << "Planned execution for node type: "
-							          << static_cast<int>(plan->GetType()) << "\n";
-						}
+						ExecutePlan(executor, std::move(plan));
 					} catch (const std::exception& e) {
 						std::cerr << "Planner/Catalog Error: " << e.what() << "\n";
 					}
@@ -502,6 +440,8 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 
+		executar::Executor executor(&catalog, "./data");
+
 		auto dump_commands = [&]() {
 			for (const auto& cmd : commands) {
 				if (verbose) {
@@ -517,38 +457,7 @@ int main(int argc, char** argv) {
 				if (cmd.ast) {
 					try {
 						auto plan = planner.Plan(*cmd.ast);
-						if (plan->GetType() == planner::PlanNodeType::CREATE_TABLE) {
-							auto create_plan =
-							    static_cast<planner::CreateTablePlanNode*>(plan.get());
-							catalog.CreateTable(create_plan->GetTableName(),
-							                    create_plan->GetColumns());
-							std::cout << "Table '" << create_plan->GetTableName()
-							          << "' created successfully.\n";
-						} else if (plan->GetType() == planner::PlanNodeType::SHOW) {
-							auto show_plan = static_cast<planner::ShowPlanNode*>(plan.get());
-							if (show_plan->IsShowTables()) {
-								auto                     tables  = catalog.GetTableNames();
-								std::vector<std::string> headers = {"Table Name"};
-								std::vector<std::vector<std::string>> rows;
-								for (const auto& t : tables)
-									rows.push_back({t});
-								PrintTable(headers, rows);
-							} else {
-								auto schema = catalog.GetTableSchema(show_plan->GetTableName());
-								std::vector<std::string> headers = {"Column Name", "Type", "Size"};
-								std::vector<std::vector<std::string>> rows;
-								for (const auto& col : schema->GetColumns()) {
-									rows.push_back({col.name, catalog::DataTypeToString(col.type),
-									                std::to_string(col.size)});
-								}
-								PrintTable(headers, rows);
-							}
-						} else if (plan->GetType() == planner::PlanNodeType::INSERT || plan->GetType() == planner::PlanNodeType::PROJECT) {
-							ExecutePlan(catalog, plan.get());
-						} else {
-							std::cout << "Planned execution for node type: "
-							          << static_cast<int>(plan->GetType()) << "\n";
-						}
+						ExecutePlan(executor, std::move(plan));
 					} catch (const std::exception& e) {
 						std::cerr << "Planner/Catalog Error: " << e.what() << "\n";
 					}
@@ -563,7 +472,7 @@ int main(int argc, char** argv) {
 			commands = parse_commands(std::cin);
 			dump_commands();
 		} else {
-			command_loop(argv[0], catalog, planner);
+			command_loop(argv[0], catalog, planner, executor);
 		}
 
 		return 0;

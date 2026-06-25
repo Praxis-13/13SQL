@@ -1,6 +1,7 @@
 #include "executor/query_renderer.hpp"
+#include <algorithm>
+#include <iomanip>
 #include <iostream>
-#include <sstream>
 
 std::string QueryRenderer::valueToString(const ColumnValue& col_val) {
     switch (col_val.type)
