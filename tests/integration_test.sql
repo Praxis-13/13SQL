@@ -10,3 +10,7 @@ SELECT * FROM users WHERE active = 'true';
 SELECT name FROM users;
 SELECT id, active FROM users;
 SELECT name, id FROM users WHERE active = 'true';
+DELETE FROM users WHERE id = 2;
+SELECT * FROM users;
+DELETE FROM users;
+SELECT * FROM users;

@@ -18,6 +18,8 @@ QueryResult Executor::Execute(planner::AbstractPlanNode* plan) {
 		return ExecuteCreateTable(static_cast<planner::CreateTablePlanNode*>(plan));
 	case planner::PlanNodeType::SHOW:
 		return ExecuteShow(static_cast<planner::ShowPlanNode*>(plan));
+	case planner::PlanNodeType::DELETE:
+		return ExecuteDelete(static_cast<planner::DeletePlanNode*>(plan));
 	default:
 		throw runtime_error("Unknown/unsupported plan node type: " +
 		                    to_string(static_cast<int>(plan->GetType())));
@@ -79,7 +81,7 @@ QueryResult Executor::ExecuteSeqScan(planner::SeqScanPlanNode*         scan_node
 
 				// Evaluate predicates (Selection)
 				if (scan_node->HasPredicates()) {
-					if (!EvaluatePredicate(deserialized_values, table_schema, scan_node)) {
+					if (!EvaluatePredicate(deserialized_values, table_schema, scan_node->GetPredicates())) {
 						FreeValues(deserialized_values);
 						continue;
 					}
@@ -254,6 +256,74 @@ QueryResult Executor::ExecuteShow(planner::ShowPlanNode* plan) {
 	return result;
 }
 
+QueryResult Executor::ExecuteDelete(planner::DeletePlanNode* plan) {
+	string                 table_name   = plan->GetTableName();
+	const catalog::Schema* table_schema = catalog_->GetTableSchema(table_name);
+	Schema                 storage_schema = BuildStorageSchema(table_schema);
+	pager::Pager&          pager          = GetTablePager(table_name);
+
+	uint32_t num_pages = pager.page_count();
+	uint8_t  buffer[PAGE_SIZE];
+	int      deleted_count = 0;
+
+	for (uint32_t page_id = 0; page_id < num_pages; ++page_id) {
+		string err;
+		if (!pager.read_page(page_id, buffer, &err)) {
+			throw runtime_error("Failed to read page " + to_string(page_id) + ": " + err);
+		}
+
+		PageHeader* header = reinterpret_cast<PageHeader*>(buffer);
+		if (header->magic != PAGE_MAGIC) {
+			continue;
+		}
+
+		uint32_t num_slots = (header->slot_end_offset - sizeof(PageHeader)) / sizeof(Slot);
+		Slot*    slots     = reinterpret_cast<Slot*>(buffer + sizeof(PageHeader));
+		bool     page_dirty = false;
+
+		for (uint32_t i = 0; i < num_slots; ++i) {
+			Slot& slot = slots[i];
+			if (!(slot.offsetAndFlag & FLAG_MASK)) {
+				continue;
+			}
+
+			uint32_t offset = slot.offsetAndFlag & OFFSET_MASK;
+			Row      row_view;
+			row_view.row_ptr  = buffer + offset;
+			row_view.row_size = slot.size;
+
+			vector<ColumnValue> row_values =
+			    deserializeRow(storage_schema, row_view);
+
+			bool should_delete = true;
+			if (plan->HasPredicates()) {
+				should_delete = EvaluatePredicate(row_values, table_schema, plan->GetPredicates());
+			}
+
+			FreeValues(row_values);
+
+			if (should_delete) {
+				slot.offsetAndFlag &= ~FLAG_MASK;
+				page_dirty = true;
+				++deleted_count;
+			}
+		}
+
+		if (page_dirty) {
+			if (!pager.write_page(page_id, buffer, &err)) {
+				throw runtime_error("Failed to write page after delete: " + err);
+			}
+		}
+	}
+
+	QueryResult result;
+	result.column_names = {"rows_deleted"};
+	vector<ColumnValue> row;
+	row.emplace_back(deleted_count);
+	result.rows.push_back(move(row));
+	return result;
+}
+
 Schema Executor::BuildStorageSchema(const catalog::Schema* cat_schema) {
 	Schema storage_schema;
 	storage_schema.id   = 0;
@@ -314,10 +384,9 @@ ColumnValue Executor::StringToColumnValue(const string& str, catalog::DataType t
 	}
 }
 
-bool Executor::EvaluatePredicate(const vector<ColumnValue>&      row_values,
-                                 const catalog::Schema*          schema,
-                                 const planner::SeqScanPlanNode* scan_node) {
-	const auto& predicates = scan_node->GetPredicates();
+bool Executor::EvaluatePredicate(const vector<ColumnValue>&        row_values,
+                                 const catalog::Schema*            schema,
+                                 const vector<planner::PredicateInfo>& predicates) {
 	const auto& col_defs   = schema->GetColumns();
 
 	for (const auto& pred : predicates) {

@@ -14,7 +14,7 @@ namespace planner
 {
 	enum class PlanNodeType 
 	{
-		SEQ_SCAN, PROJECT, INSERT, CREATE_TABLE, SHOW
+		SEQ_SCAN, PROJECT, INSERT, CREATE_TABLE, SHOW, DELETE
 	};
 
 	/*
@@ -173,6 +173,27 @@ namespace planner
 
 		bool IsShowTables() const { return show_tables_; }
 		const std::string& GetTableName() const { return table_name_; }
+	};
+
+	class DeletePlanNode : public AbstractPlanNode {
+	private:
+		string           table_name_;
+		vector<PredicateInfo> predicates_;
+
+	public:
+		DeletePlanNode(const catalog::Schema* output_schema, string table_name)
+			: AbstractPlanNode(PlanNodeType::DELETE, output_schema),
+			table_name_(move(table_name)) {}
+
+		const string& GetTableName() const { return table_name_; }
+
+		void SetPredicates(vector<PredicateInfo> predicates) {
+			predicates_ = move(predicates);
+		}
+
+		const vector<PredicateInfo>& GetPredicates() const { return predicates_; }
+
+		bool HasPredicates() const { return !predicates_.empty(); }
 	};
 
 } // namespace planner

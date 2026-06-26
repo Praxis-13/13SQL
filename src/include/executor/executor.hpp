@@ -79,15 +79,16 @@ namespace executar
 			QueryResult ExecuteInsert(planner::InsertPlanNode* plan);
 			QueryResult ExecuteCreateTable(planner::CreateTablePlanNode* plan);
 			QueryResult ExecuteShow(planner::ShowPlanNode* plan);
+			QueryResult ExecuteDelete(planner::DeletePlanNode* plan);
 
 			// Storage engine helpers
 			Schema BuildStorageSchema(const catalog::Schema* cat_schema);
 			ColumnValue StringToColumnValue(const string& str, catalog::DataType type);
 
 			// Predicate evaluation
-			bool EvaluatePredicate(const vector<ColumnValue>& row_values,
-								const catalog::Schema*           schema,
-								const planner::SeqScanPlanNode*  scan_node);
+			bool EvaluatePredicate(const vector<ColumnValue>&        row_values,
+								const catalog::Schema*              schema,
+								const vector<planner::PredicateInfo>& predicates);
 
 			// Page-level helpers
 			pager::Pager& GetTablePager(const string& table_name);

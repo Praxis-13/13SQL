@@ -63,6 +63,8 @@ std::unique_ptr<AbstractPlanNode> QueryPlanner::Plan(const AstNode& ast) {
             return PlanCreateTable(ast_cast<AstCreateTableStmt>(ast));
         case AstNodeKind::STMT_SHOW:
             return PlanShow(ast_cast<AstShowStmt>(ast));
+        case AstNodeKind::STMT_DELETE:
+            return PlanDelete(ast_cast<AstDeleteStmt>(ast));
         default:
             throw std::runtime_error("Unsupported AST node kind for planning.");
     }
@@ -173,6 +175,19 @@ std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanCreateTable(const AstCreateT
 
 std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanShow(const AstShowStmt& stmt) {
     return std::make_unique<ShowPlanNode>(stmt.show_tables, stmt.table_name);
+}
+
+std::unique_ptr<AbstractPlanNode> QueryPlanner::PlanDelete(const AstDeleteStmt& stmt) {
+    const catalog::Schema* table_schema = catalog_->GetTableSchema(stmt.table_name);
+    auto delete_node = make_unique<DeletePlanNode>(table_schema, stmt.table_name);
+
+    if (stmt.where_clause) {
+        vector<PredicateInfo> predicates;
+        ExtractPredicates(stmt.where_clause.get(), predicates);
+        delete_node->SetPredicates(move(predicates));
+    }
+
+    return delete_node;
 }
 
 } // namespace planner
